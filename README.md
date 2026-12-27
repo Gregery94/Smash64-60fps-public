@@ -13,7 +13,11 @@ There is no ROM here. You need your own copy of the US version.
 ## Applying a patch
 Pick one. Both go straight over the original game, not over each other and not over a 19XX ROM.
 
-Use any xdelta3 patcher (Delta Patcher, xdeltaUI, or `xdelta3 -d -s original.z64 patch.xdelta patched.z64`).
+**Windows:** download this repository (Code > Download ZIP), extract it, and drag your ROM onto `patch.bat`. It checks
+that it's the right ROM, asks which version you want, and puts the patched copy next to yours. Yours isn't changed.
+Windows may warn about a downloaded file: More info > Run anyway.
+
+**Anything else:** use any xdelta3 patcher (Delta Patcher, xdeltaUI, or `xdelta3 -d -s original.z64 patch.xdelta patched.z64`).
 
 | File | MD5 |
 |---|---|
@@ -109,6 +113,8 @@ bash build.sh original   # has to say "identical to the original ROM"
   VetriTheRetri and its contributors.
 - [19XX](https://github.com/jordanbarkley/19XX) by Cyjorg, Fray, tehz, MarioReincarnate, bit, CEnnis, Danny_SsB and
   Madao. Its features were written again in C here. The stage icons are 19XX's own artwork.
+- [xdelta](https://github.com/jmacd/xdelta) 3.3.0 by Joshua MacDonald, in `xdelta3/`, under the Apache License 2.0
+  (`xdelta3/LICENSE`). It is the project's own 32-bit Windows build, unchanged.
 - Written with [Claude Code](https://claude.com/claude-code).
 
 Super Smash Bros. belongs to Nintendo and HAL Laboratory. This is a fan project, not affiliated with them.

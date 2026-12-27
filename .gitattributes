@@ -3,3 +3,5 @@
 *.txt text eol=lf
 *.patch -text
 *.xdelta binary
+*.bat text eol=crlf
+*.exe binary

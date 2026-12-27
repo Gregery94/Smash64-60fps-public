@@ -13,8 +13,12 @@ There is no ROM here. You need your own copy of the US version.
 ## Applying a patch
 Pick one. Both go straight over the original game, not over each other and not over a 19XX ROM.
 
-**Windows:** download this repository (Code > Download ZIP), extract it, and drag your ROM onto `patch.bat`. It checks
-that it's the right ROM, asks which version you want, and puts the patched copy next to yours. Yours isn't changed.
+**Windows:** download this repository (Code > Download ZIP), extract it, and drag your ROM onto one of
+these two files:
+- `DRAG ROM HERE - 60 fps.bat` for the original game, faster
+- `DRAG ROM HERE - 19XX 60 fps.bat` for the version with 19XX's features
+
+It checks that it's the right ROM and puts the patched copy next to yours. Yours isn't changed.
 Windows may warn about a downloaded file: More info > Run anyway.
 
 **Anything else:** use any xdelta3 patcher (Delta Patcher, xdeltaUI, or `xdelta3 -d -s original.z64 patch.xdelta patched.z64`).
@@ -23,7 +27,7 @@ Windows may warn about a downloaded file: More info > Run anyway.
 |---|---|
 | Original: US version, `.z64` format | `f7c52568a31aadf26e14dc2b6416b2ed` |
 | Patched: 60 fps | `37c08f40c0d1b303ddd3ec4931cf0977` |
-| Patched: 19XX, 60 fps | `3e42191d899dc9346be4222663167906` |
+| Patched: 19XX, 60 fps | `5b01d0397314619e15ad8ca09c36e960` |
 
 ## How fast it is
 Measured on an N64 with the Expansion Pak and an EverDrive X7: four different level 9 CPUs, 20 seconds a stage. The most

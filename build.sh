@@ -48,8 +48,7 @@ gccsmall="${GCCSMALL-sys/objdisplay sys/objman}"
 key="$opt $gccfiles / $gccsmall"
 [ "$(cat .perf_opt 2>/dev/null)" = "$key" ] || { touch src/sys/taskman.c src/sys/controller.c src/sc/sc1pmode/sc1p{game,trainingmode,bonusstage}.c; grep -rlE "G_RM_AA_(ZB_)?OPA_SURF" src --include=*.c | xargs touch; for f in $gccfiles $(sed "s/^[01]//" .perf_opt 2>/dev/null); do [ -f src/$f.c ] && touch src/$f.c; done; echo "$key" > .perf_opt; }
 # The busiest functions together, so that they don't push each other out of the cache
-ld=
-if [ $opt = 1 ]; then ld=perf.ld; hot="${HOT-$here/hot.txt}"; [ -f "$hot" ] || hot=/dev/null; python3 "$here/hot_ld.py" .splat/us/smashbrothers.ld "$hot" $ld; fi
+ld=perf.ld; hot="${HOT-$here/hot.txt}"; [ $opt = 1 ] && [ -f "$hot" ] || hot=/dev/null; python3 "$here/hot_ld.py" .splat/us/smashbrothers.ld "$hot" $ld
 rm -f build/smashbrothers.us.elf
 make -j16 COLOR=0 PERF_LD=$ld PERF_OPT=$opt PERF_GCC="$gcc" PERF_GCC_FILES="$gccfiles" PERF_GCC_SMALL="$gccsmall" PERF_19XX=$x19 PERF_SCRIPT=$script PERF_METER=$flag PERF_TEST_REBOOT=$reboot PERF_ABLATE=$ablate PERF_FIGHTERS=$fighters PERF_PROFILE=$profile > build.log 2>&1 || { grep -nE 'rror|\*\*\*' build.log | head -20; exit 1; }
 # The memory map is fixed: code added to the main program would silently land on the scene manager
@@ -59,6 +58,8 @@ for pair in main_BSS_END:scmanager_VRAM scmanager_BSS_END:gSYZBuffer framebuffer
   [[ "$end" > "$next" ]] && { echo "TOO BIG: ${pair%:*} $end is past $next"; exit 1; }
 done
 mkdir -p "$here/roms"
+# The graphics chip needs these on 64 bytes: see hot_ld.py
+for buffer in gSYZBuffer gSYFramebufferSets; do [ $((0x$(sym $buffer) % 64)) = 0 ] || { echo "MISALIGNED: $buffer $(sym $buffer)"; exit 1; }; done
 cp build/smashbrothers.us.z64 "$here/roms/$name.z64"
 cp build/smashbrothers.us.elf "$here/roms/$name.elf"
 cmp -s build/smashbrothers.us.z64 baserom.us.z64 && echo "identical to the original ROM" || echo "differs from the original ROM"

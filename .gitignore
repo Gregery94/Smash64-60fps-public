@@ -1,0 +1,7 @@
+# Contain the game
+*.z64
+*.n64
+*.v64
+*.elf
+/roms/
+/decomp/

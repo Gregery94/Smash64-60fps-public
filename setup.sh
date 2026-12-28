@@ -14,7 +14,7 @@ git clone https://github.com/VetriTheRetri/ssb-decomp-re.git "$here/decomp"
 cd "$here/decomp"
 git -c advice.detachedHead=false checkout -q $commit
 cp -a "$here/decomp" "$b"
-git apply --whitespace=nowarn "$here/source/smash64-60fps.patch"
+git apply --whitespace=nowarn "$here/source/smash64-optimized.patch"
 
 cd "$b"
 cp "$rom" baserom.us.z64

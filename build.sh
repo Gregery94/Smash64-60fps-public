@@ -50,7 +50,9 @@ key="$opt $gccfiles / $gccsmall"
 # The busiest functions together, so that they don't push each other out of the cache
 ld=perf.ld; hot="${HOT-$here/hot.txt}"; [ $opt = 1 ] && [ -f "$hot" ] || hot=/dev/null; python3 "$here/hot_ld.py" .splat/us/smashbrothers.ld "$hot" $ld
 rm -f build/smashbrothers.us.elf
-make -j16 COLOR=0 PERF_LD=$ld PERF_OPT=$opt PERF_GCC="$gcc" PERF_GCC_FILES="$gccfiles" PERF_GCC_SMALL="$gccsmall" PERF_19XX=$x19 PERF_SCRIPT=$script PERF_METER=$flag PERF_TEST_REBOOT=$reboot PERF_ABLATE=$ablate PERF_FIGHTERS=$fighters PERF_PROFILE=$profile > build.log 2>&1 || { grep -nE 'rror|\*\*\*' build.log | head -20; exit 1; }
+# (two of the sound's functions are given there by their distance from ones that n_pulls.c has now)
+const=; [ $opt = 1 ] && { const=perf.constants.txt; grep -v '^n_al[A-Za-z]* = n_al[A-Za-z]* +' symbols/linker_constants.txt > $const; }
+make -j16 COLOR=0 PERF_LD=$ld PERF_CONSTANTS=$const PERF_OPT=$opt PERF_GCC="$gcc" PERF_GCC_FILES="$gccfiles" PERF_GCC_SMALL="$gccsmall" PERF_19XX=$x19 PERF_SCRIPT=$script PERF_METER=$flag PERF_TEST_REBOOT=$reboot PERF_ABLATE=$ablate PERF_FIGHTERS=$fighters PERF_PROFILE=$profile > build.log 2>&1 || { grep -nE 'rror|\*\*\*' build.log | head -20; exit 1; }
 # The memory map is fixed: code added to the main program would silently land on the scene manager
 sym() { mips-linux-gnu-nm build/smashbrothers.us.elf | awk -v s="$1" '$3 == s { print $1 }'; }
 for pair in main_BSS_END:scmanager_VRAM scmanager_BSS_END:gSYZBuffer framebuffer_VRAM_END:0; do

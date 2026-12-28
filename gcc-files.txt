@@ -141,3 +141,8 @@ wp/wpmain
 wp/wpmanager
 wp/wpmap
 wp/wpprocess
+libultra/gu/mtxcatf
+libultra/n_audio/n_pulls
+sys/audio
+sys/scheduler
+sys/taskman

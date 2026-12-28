@@ -1,8 +1,8 @@
 diff --git a/Makefile b/Makefile
-index c3a04491f..a9d7d9110 100755
+index c3a04491f..1bacdc708 100755
 --- a/Makefile
 +++ b/Makefile
-@@ -103,6 +103,39 @@ ifeq ($(NON_MATCHING),1)
+@@ -103,6 +103,40 @@ ifeq ($(NON_MATCHING),1)
  DEFINES += -DNON_MATCHING
  endif
  
@@ -32,6 +32,7 @@ index c3a04491f..a9d7d9110 100755
 +ifeq ($(PERF_PROFILE),1)
 +DEFINES += -DPERF_PROFILE
 +endif
++DEFINES += $(PERF_MORE)
 +ifneq ($(PERF_FIGHTERS),)
 +DEFINES += -DPERF_FIGHTERS=$(PERF_FIGHTERS)
 +endif
@@ -42,27 +43,27 @@ index c3a04491f..a9d7d9110 100755
  ifeq ($(AVOID_UB),1)
  DEFINES += -DAVOID_UB
  endif
-@@ -154,7 +187,7 @@ ifeq ($(VERSION),jp)
+@@ -154,7 +188,7 @@ ifeq ($(VERSION),jp)
  			   ,$(C_FILES))
  else ifeq ($(VERSION),us)
      LDFLAGS := -T .splat/us/undefined_funcs_auto.txt -T .splat/us/undefined_syms_auto.txt \
 -               -T .splat/us/smashbrothers.ld -T symbols/not_found.txt -T symbols/linker_constants.txt -T symbols/reloc_data_symbols.$(VERSION).txt
-+               -T $(or $(PERF_LD),.splat/us/smashbrothers.ld) -T symbols/not_found.txt -T symbols/linker_constants.txt -T symbols/reloc_data_symbols.$(VERSION).txt
++               -T $(or $(PERF_LD),.splat/us/smashbrothers.ld) -T symbols/not_found.txt -T $(or $(PERF_CONSTANTS),symbols/linker_constants.txt) -T symbols/reloc_data_symbols.$(VERSION).txt
      C_FILES := $(shell find src -type f | grep \\.c$)
  else
      $(error Unsupported VERSION "$(VERSION)")
-@@ -352,6 +385,10 @@ RODATA_SECTION_FILES := $(foreach f,$(C_FILES:.c=.rodata),$(BUILD_DIR)/$f) \
+@@ -352,6 +386,10 @@ RODATA_SECTION_FILES := $(foreach f,$(C_FILES:.c=.rodata),$(BUILD_DIR)/$f) \
                          $(foreach f,$(S_RODATA_FILES:.s=.rodata),$(BUILD_DIR)/$f)
  
  # directory flags
-+ifeq ($(PERF_OPT),1)
++ifeq ($(PERF_OPT)$(PERF_NO_EDGES),1)
 +# What draws the matches only: the menus keep the original edges
 +$(BUILD_DIR)/src/gr/%.o $(BUILD_DIR)/src/ft/%.o $(BUILD_DIR)/src/gm/%.o $(BUILD_DIR)/src/it/%.o $(BUILD_DIR)/src/ef/%.o $(BUILD_DIR)/src/wp/%.o $(BUILD_DIR)/src/sys/objdisplay.o: CCFLAGS += -DPERF_FAST_EDGES
 +endif
  $(BUILD_DIR)/src/libultra/io/%.o: 		OPTFLAGS := -O1 -g0 -mips2
  $(BUILD_DIR)/src/libultra/os/%.o: 		OPTFLAGS := -O1 -g0 -mips2
  $(BUILD_DIR)/src/libultra/rmon/%.o: 	OPTFLAGS := -O1 -g0 -mips2
-@@ -666,6 +703,21 @@ endif
+@@ -666,6 +704,21 @@ endif
  # the EDG C++ frontend (NCC) emits a local UNDEFINED version symbol that modern ld rejects
  	$(if $(STRIP_EDG_SYM),$(V)$(OBJCOPY) -w --strip-symbol='__edg_version_sym_*' $@)
  
@@ -116,11 +117,405 @@ index ef2901497..cf552d675 100644
  #define	G_RM_AA_XLU_SURF	RM_AA_XLU_SURF(1)
  #define	G_RM_AA_XLU_SURF2	RM_AA_XLU_SURF(2)
  #define	G_RM_AA_XLU_LINE	RM_AA_XLU_LINE(1)
+diff --git a/src/ft/ftdisplaymain.c b/src/ft/ftdisplaymain.c
+index 37933dea3..efb052657 100644
+--- a/src/ft/ftdisplaymain.c
++++ b/src/ft/ftdisplaymain.c
+@@ -749,6 +749,14 @@ void ftDisplayMainDrawAccessory(FTStruct *fp, DObj *dobj, FTParts *parts)
+     }
+ }
+ 
++#ifdef PERF_REMIX
++// Smash Remix gives accessories to every fighter: drawn at both places, but for Pikachu's kind and Jigglypuff's
++#define FTDISPLAY_IS_ACCESSORY_FIRST(kind) (((kind) != 9) && ((kind) != 45) && ((kind) != 50))
++#define FTDISPLAY_IS_ACCESSORY_LAST(kind) (((kind) != 10) && ((kind) != 46) && ((kind) != 47))
++#else
++#define FTDISPLAY_IS_ACCESSORY_FIRST(kind) ((kind) == nFTKindPurin)
++#define FTDISPLAY_IS_ACCESSORY_LAST(kind) ((kind) == nFTKindPikachu)
++#endif
+ // 0x800F1E60
+ void ftDisplayMainDrawDefault(DObj *dobj)
+ {
+@@ -773,7 +781,7 @@ void ftDisplayMainDrawDefault(DObj *dobj)
+             case 0:
+                 sp58 = gcPrepDObjMatrix(gSYTaskmanDLHeads, dobj);
+ 
+-                if ((parts != NULL) && (parts->gobj != NULL) && (fp->fkind == nFTKindPurin))
++                if ((parts != NULL) && (parts->gobj != NULL) && FTDISPLAY_IS_ACCESSORY_FIRST(fp->fkind))
+                 {
+                     ftDisplayMainDrawAccessory(fp, dobj, parts);
+                 }
+@@ -811,12 +819,12 @@ void ftDisplayMainDrawDefault(DObj *dobj)
+         {
+             sp58 = gcPrepDObjMatrix(gSYTaskmanDLHeads, dobj);
+ 
+-            if ((parts != NULL) && (parts->gobj != NULL) && (fp->fkind == nFTKindPurin))
++            if ((parts != NULL) && (parts->gobj != NULL) && FTDISPLAY_IS_ACCESSORY_FIRST(fp->fkind))
+             {
+                 ftDisplayMainDrawAccessory(fp, dobj, parts);
+             }
+         }
+-        if ((parts != NULL) && (parts->gobj != NULL) && (fp->fkind == nFTKindPikachu))
++        if ((parts != NULL) && (parts->gobj != NULL) && FTDISPLAY_IS_ACCESSORY_LAST(fp->fkind))
+         {
+             ftDisplayMainDrawAccessory(fp, dobj, parts);
+         }
+@@ -1077,6 +1085,18 @@ void ftDisplayMainProcDisplay(GObj *fighter_gobj)
+     f32 cam_pos_x;
+     f32 cam_pos_y;
+     Vec3f dist;
++#ifdef PERF_REMIX
++    f32 cam_offset_y;
++    GObj *item_gobj;
++    // Boxes and skeletons instead of fighters, big heads: Remix's own way
++    extern void ftDisplayMainProcDisplay__remix(GObj*);
++
++    if ((*(s32*)0x80461E3C != 0) || (*(s32*)0x80492138 != 0) || (*(s32*)0x80517714 != 0))
++    {
++        ftDisplayMainProcDisplay__remix(fighter_gobj);
++        return;
++    }
++#endif
+ 
+     fp = ftGetStruct(fighter_gobj);
+     attr = fp->attr;
+@@ -1084,7 +1104,11 @@ void ftDisplayMainProcDisplay(GObj *fighter_gobj)
+     sFTDisplayMainSkyFogAlpha = 0xFF;
+     sFTDisplayMainIsShadeFog = FALSE;
+ 
++#ifdef PERF_REMIX
++    if (fp->is_invisible)
++#else
+     if ((fp->is_invisible) && (fp->display_mode == nDBDisplayModeMaster))
++#endif
+     {
+         fp->is_magnify_show = FALSE;
+ 
+@@ -1103,17 +1127,28 @@ void ftDisplayMainProcDisplay(GObj *fighter_gobj)
+ 
+             default:
+                 ft_pos = fp->joints[nFTPartsJointTopN]->translate.vec.f;
++#ifdef PERF_REMIX
++                cam_offset_y = fp->attr->cam_offset_y * ((f32*)0x80504F54)[fp->player];
++                ft_pos.y += cam_offset_y;
++#else
+                 ft_pos.y += fp->attr->cam_offset_y;
++#endif
+ 
+             #if defined(AVOID_UB) || defined(NON_MATCHING)
++            #ifndef PERF_REMIX
++                #define cam_offset_y fp->attr->cam_offset_y
++            #endif
+                 syVectorDiff3D(&dist, &CObjGetStruct(gGMCameraGObj)->vec.at, &ft_pos);
+ 
+-                if (fp->attr->cam_offset_y < syVectorMag3D(&dist))
++                if (cam_offset_y < syVectorMag3D(&dist))
+                 {
+                     syVectorNorm3D(&dist);
+-                    syVectorScale3D(&dist, fp->attr->cam_offset_y);
++                    syVectorScale3D(&dist, cam_offset_y);
+                     syVectorAdd3D(&ft_pos, &dist);
+                 }
++            #ifndef PERF_REMIX
++                #undef cam_offset_y
++            #endif
+             #else
+                 // SUPER FAKE. I hope I can fix this in the future. ft_pos - 2 should really be dist, but we get stack issues otherwise.
+                 syVectorDiff3D(&ft_pos - 2, &CObjGetStruct(gGMCameraGObj)->vec.at, &ft_pos);
+@@ -1160,6 +1195,18 @@ void ftDisplayMainProcDisplay(GObj *fighter_gobj)
+         else return;
+     }
+     gLBCommonScale.x = gLBCommonScale.y = gLBCommonScale.z = 1.0F;
++#ifdef PERF_REMIX
++
++    fp->display_mode = nDBDisplayModeMaster;
++
++    for (item_gobj = gGCCommonLinks[nGCCommonLinkIDItem]; item_gobj != NULL; item_gobj = item_gobj->link_next)
++    {
++        if (item_gobj->user_data.p != NULL)
++        {
++            *(s32*)((u8*)item_gobj->user_data.p + 884) = nDBDisplayModeMaster;
++        }
++    }
++#endif
+ 
+     if ((fp->display_mode == nDBDisplayModeMaster) || (fp->display_mode == nDBDisplayModeMapCollision))
+     {
+@@ -1209,8 +1256,13 @@ void ftDisplayMainProcDisplay(GObj *fighter_gobj)
+             syMatrixTra
+             (
+                 m,
++#ifdef PERF_REMIX
++                ((fp->is_shuffle_electric < 2) ? dFTDisplayMainShufflePositions[fp->is_shuffle_electric] : ((Vec2f(*)[4])0x8051576C)[fp->is_shuffle_electric - 2])[fp->shuffle_frame_index].x,
++                ((fp->is_shuffle_electric < 2) ? dFTDisplayMainShufflePositions[fp->is_shuffle_electric] : ((Vec2f(*)[4])0x8051576C)[fp->is_shuffle_electric - 2])[fp->shuffle_frame_index].y,
++#else
+                 dFTDisplayMainShufflePositions[fp->is_shuffle_electric][fp->shuffle_frame_index].x,
+                 dFTDisplayMainShufflePositions[fp->is_shuffle_electric][fp->shuffle_frame_index].y,
++#endif
+                 0.0F
+             );
+             gSPMatrix(gSYTaskmanDLHeads[0]++, m, G_MTX_PUSH | G_MTX_MUL | G_MTX_MODELVIEW);
+diff --git a/src/ft/ftmain.c b/src/ft/ftmain.c
+index afd58b309..388020343 100644
+--- a/src/ft/ftmain.c
++++ b/src/ft/ftmain.c
+@@ -1736,6 +1736,102 @@ void ftMainUpdateVelDamageGround(FTStruct *fp, f32 move)
+ }
+ 
+ // 0x800E2048
++#ifdef REMIX_MERGED
++// What Remix added to ftMainProcPhysicsMap, in the same places
++#define FRICTIONS ((f32*)0x804EA51C)
++#define FT32(fp, at) (*(s32*)((u8*)(fp) + (at)))
++#define FT16(fp, at) (*(u16*)((u8*)(fp) + (at)))
++// (its offsets are the original's)
++_Static_assert(__builtin_offsetof(FTStruct, fkind) == 8, "fkind");
++_Static_assert(__builtin_offsetof(FTStruct, status_id) == 36, "status_id");
++_Static_assert(__builtin_offsetof(FTStruct, percent_damage) == 44, "percent_damage");
++_Static_assert(__builtin_offsetof(FTStruct, player) == 13, "player");
++_Static_assert(__builtin_offsetof(FTStruct, lr) == 68, "lr");
++_Static_assert(__builtin_offsetof(FTStruct, hitlag_tics) == 64, "hitlag_tics");
++_Static_assert(__builtin_offsetof(FTStruct, ga) == 332, "ga");
++_Static_assert(__builtin_offsetof(FTStruct, attr) == 2504, "attr");
++_Static_assert(__builtin_offsetof(FTStruct, coll_data.map_coll) == 176, "coll_data.map_coll");
++_Static_assert(__builtin_offsetof(FTStruct, coll_data.floor_flags) == 244, "coll_data.floor_flags");
++_Static_assert(__builtin_offsetof(FTStruct, coll_data.floor_line_id) == 236, "coll_data.floor_line_id");
++_Static_assert(__builtin_offsetof(FTStruct, display_mode) == 2892, "display_mode");
++_Static_assert(__builtin_offsetof(FTStruct, is_shuffle_electric) == 628, "is_shuffle_electric");
++_Static_assert(__builtin_offsetof(FTStruct, shuffle_frame_index) == 626, "shuffle_frame_index");
++_Static_assert(__builtin_offsetof(FTStruct, joints[4]) == 2296, "joints[4]");
++_Static_assert(__builtin_offsetof(FTAttributes, map_coll) == 156 && __builtin_offsetof(FTAttributes, cam_offset_y) == 140, "attr");
++
++static inline __attribute__((always_inline)) void ftRemixSetSize(FTStruct *fp)
++{
++    f32 size = ((f32*)0x80504F54)[fp->player];
++    DObj *topn_joint = fp->joints[nFTPartsJointTopN];
++    f32 *attr = (f32*)((u8*)fp->attr + 156), *coll = (f32*)((u8*)fp + 176);
++
++    topn_joint->scale.vec.f.x = topn_joint->scale.vec.f.y = topn_joint->scale.vec.f.z = ((f32*)0x80504F64)[fp->player] * size;
++
++    coll[0] = attr[0] * size;
++    coll[1] = attr[1] * size;
++    coll[2] = attr[2] * size;
++    coll[3] = attr[3] * size;
++    coll[5] = attr[4] * size;
++    coll[6] = attr[5] * size;
++}
++// Stopped by its time item as if by a hit
++static inline __attribute__((always_inline)) s32 ftRemixHitlag(FTStruct *fp)
++{
++    s32 is_stop = *(volatile s32*)0x804527F8;
++
++    return (is_stop != 0) ? is_stop : fp->hitlag_tics;
++}
++static __attribute__((noinline)) void ftRemixSmoke(FTStruct *fp)
++{
++    // (the clock's address from Remix's own instructions: the benchmark changes it there)
++    u32 *code = (u32*)0x80513A54;
++    u32 clock = *(u32*)((code[0] << 16) | (code[1] & 0xFFFF));
++
++    if ((clock & ((fp->percent_damage < 125) ? 63 : (fp->percent_damage < 150) ? 31 : 15)) == 0)
++    {
++        ftParamMakeEffect(fp->fighter_gobj, 7, 0, NULL, NULL, fp->lr, 0, 0);
++    }
++}
++static __attribute__((noinline)) void ftRemixSlope(FTStruct *fp, s32 kind)
++{
++    if (kind <= 34)
++    {
++        if ((*(s8*)(*(u32*)0x800A50E8 + 1) == 0xBD) || (gSCManagerSceneData.scene_curr == 0xBE) || (*(s32*)0x80466F10 <= 1))
++        {
++            FT32(fp, 164) = ((s32*)0x804EA694)[kind - 31];
++        }
++    }
++}
++// Bowser's and Kirby's breath comes back
++static __attribute__((noinline)) void ftRemixRefill(FTStruct *fp)
++{
++    s32 at, status0, status1;
++
++    if (fp->fkind == 52)
++    {
++        at = 2780, status0 = 228, status1 = 231;
++    }
++    else if (FT32(fp, 2780) == 0x34)
++    {
++        at = 2784, status0 = 318, status1 = 319;
++    }
++    else return;
++
++    if (++FT16(fp, at) == 30)
++    {
++        FT16(fp, at) = 0;
++
++        if ((fp->status_id != status0) && (fp->status_id != status1) && (FT16(fp, at + 2) != 20))
++        {
++            FT16(fp, at + 2) += 2;
++        }
++    }
++}
++#else
++#define ftRemixHitlag(fp) ((fp)->hitlag_tics)
++#define FRICTIONS dMPCollisionMaterialFrictions
++#endif
++
+ void ftMainProcPhysicsMap(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -1750,9 +1846,12 @@ void ftMainProcPhysicsMap(GObj *fighter_gobj)
+     Vec2f vel_damage_new;
+     s32 i;
+ 
++#ifdef REMIX_MERGED
++    ftRemixSetSize(fp);
++#endif
+     *coll_translate = *topn_translate;
+ 
+-    if (fp->hitlag_tics == 0)
++    if (ftRemixHitlag(fp) == 0)
+     {
+         if (fp->cliffcatch_wait != 0)
+         {
+@@ -1773,6 +1872,13 @@ void ftMainProcPhysicsMap(GObj *fighter_gobj)
+                 vel_damage_new.y = vel_damage_air->x;
+                 vel_damage_new.x = vel_damage_air->y;
+ 
++#ifdef REMIX_MERGED
++                if (fp->fkind == 60) // The sandbag
++                {
++                    __cosf(damage_angle);
++                }
++                else
++#endif
+                 vel_damage_air->x -= (1.7F * __cosf(damage_angle));
+                 vel_damage_air->y -= (1.7F * __sinf(damage_angle));
+ 
+@@ -1788,7 +1894,7 @@ void ftMainProcPhysicsMap(GObj *fighter_gobj)
+                 {
+                     fp->physics.vel_damage_ground = fp->physics.vel_damage_air.x;
+                 }
+-                ftMainUpdateVelDamageGround(fp, dMPCollisionMaterialFrictions[fp->coll_data.floor_flags & MAP_VERTEX_MAT_MASK] * fp->attr->traction * 0.25F);
++                ftMainUpdateVelDamageGround(fp, FRICTIONS[fp->coll_data.floor_flags & MAP_VERTEX_MAT_MASK] * fp->attr->traction * 0.25F);
+ 
+                 vel_damage_air->x = (floor_angle->y * fp->physics.vel_damage_ground);
+                 vel_damage_air->y = (-floor_angle->x * fp->physics.vel_damage_ground);
+@@ -1812,10 +1918,16 @@ void ftMainProcPhysicsMap(GObj *fighter_gobj)
+     }
+     else fp->coll_data.vel_speed.x = fp->coll_data.vel_speed.y = fp->coll_data.vel_speed.z = 0.0F;
+ 
++#ifdef REMIX_MERGED
++    if (*(s32*)0x804EA86C != 6)
++#endif
+     ftCommonDeadCheckInterruptCommon(fighter_gobj);
+ 
+     if ((fp->coll_data.pos_prev.y >= gMPCollisionGroundData->alt_warning) && (topn_translate->y < gMPCollisionGroundData->alt_warning) && (fp->fkind != nFTKindBoss))
+     {
++#ifdef REMIX_MERGED
++        if (!(*(s32*)0x80462984 & 2))
++#endif
+         func_800269C0_275C0(nSYAudioFGMAltitudeWarn);
+     }
+     if (fp->public_knockback != 0)
+@@ -1830,12 +1942,33 @@ void ftMainProcPhysicsMap(GObj *fighter_gobj)
+         fp->coll_data.mask_prev = fp->coll_data.mask_curr;
+         fp->coll_data.mask_curr = 0;
+         fp->coll_data.is_coll_end = FALSE;
++#ifdef REMIX_MERGED
++
++        if ((*(s32*)0x80462640 != 0) && (fp->percent_damage >= 100))
++        {
++            ftRemixSmoke(fp);
++        }
++#endif
+         fp->coll_data.mask_stat = 0;
+         fp->coll_data.mask_unk = 0;
+ 
++#ifdef REMIX_MERGED
++        if ((fp->ga == nMPKineticsGround) && (((s8*)fp)[247] >= 31))
++        {
++            ftRemixSlope(fp, ((s8*)fp)[247]);
++        }
++        fp->proc_map(fighter_gobj);
++
++        if ((fp->fkind == nFTKindKirby) || (fp->fkind == 48) || (fp->fkind == 52))
++        {
++            ftRemixRefill(fp);
++        }
++        if ((fp->fkind == nFTKindKirby) || (fp->fkind == 48) || (fp->fkind == 64))
++#else
+         fp->proc_map(fighter_gobj);
+ 
+         if (fp->fkind == nFTKindKirby)
++#endif
+         {
+             ftParamKirbyTryMakeMapStarEffect(fighter_gobj);
+         }
+@@ -1846,11 +1979,11 @@ void ftMainProcPhysicsMap(GObj *fighter_gobj)
+     }
+     ftParamsUpdateFighterPartsTransformAll(fp->joints[nFTPartsJointTopN]);
+ 
+-    if (fp->hitlag_tics == 0)
++    if (ftRemixHitlag(fp) == 0)
+     {
+         ftMainUpdateMotionEventsForwardEffect(fighter_gobj);
+     }
+-    if (fp->hitlag_tics == 0)
++    if (ftRemixHitlag(fp) == 0)
+     {
+         if (fp->proc_accessory != NULL)
+         {
+@@ -3777,16 +3910,32 @@ void ftMainProcSearchCatch(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+ 
++#ifdef PERF_REMIX
++    syRemixCall(fighter_gobj, fighter_gobj, 0, ftMainSearchHitHazard); // (it goes on to stages' and items' own)
++#else
+     ftMainSearchHitHazard(fighter_gobj);
++#endif
+ 
+     if (fp->is_catchstatus)
+     {
++#ifdef PERF_REMIX
++        syRemixCall(fighter_gobj, fighter_gobj, 0, ftMainSearchFighterCatch); // (it goes on to stages' and items' own)
++#else
+         ftMainSearchFighterCatch(fighter_gobj);
++#endif
+ 
+         if (fp->search_gobj != NULL)
+         {
++#ifdef PERF_REMIX
++            syRemixCall(fighter_gobj, fighter_gobj, 0, fp->proc_catch);
++#else
+             fp->proc_catch(fighter_gobj);
++#endif
++#ifdef PERF_REMIX
++            syRemixCall(fp->search_gobj, fighter_gobj, 0, fp->proc_capture);
++#else
+             fp->proc_capture(fp->search_gobj, fighter_gobj);
++#endif
+         }
+     }
+ }
 diff --git a/src/ft/ftmanager.c b/src/ft/ftmanager.c
-index f78b7a471..cee83a0a6 100644
+index f78b7a471..75ee8e55f 100644
 --- a/src/ft/ftmanager.c
 +++ b/src/ft/ftmanager.c
-@@ -151,7 +151,12 @@ void ftManagerAllocFighter(u32 data_flags, s32 allocs_num)
+@@ -141,7 +141,12 @@ void ftManagerAllocFighter(u32 data_flags, s32 allocs_num)
+ 
+     heap_size = 0;
+ 
+-    sFTManagerStructsAllocBuf = sFTManagerStructsAllocFree = syTaskmanMalloc(sizeof(FTStruct) * allocs_num, 0x8);
++    sFTManagerStructsAllocBuf = sFTManagerStructsAllocFree = syTaskmanMalloc(sizeof(FTStruct) * allocs_num,
++#ifdef PERF_OPT
++        0x10);
++#else
++        0x8);
++#endif
+ 
+     bzero(sFTManagerStructsAllocBuf, sizeof(FTStruct) * allocs_num);
+ 
+@@ -151,7 +156,12 @@ void ftManagerAllocFighter(u32 data_flags, s32 allocs_num)
      }
      sFTManagerStructsAllocBuf[i].next = NULL;
  
@@ -134,6 +529,102 @@ index f78b7a471..cee83a0a6 100644
  
      for (i = 0; i < ((allocs_num * FTPARTS_JOINT_NUM_MAX) - 1); i++)
      {
+diff --git a/src/ft/ftparam.c b/src/ft/ftparam.c
+index 278ceeb98..071695542 100644
+--- a/src/ft/ftparam.c
++++ b/src/ft/ftparam.c
+@@ -415,6 +415,17 @@ void ftParamUpdateAnimKeys(GObj *fighter_gobj)
+                 }
+                 else ftAnimParseDObjFigatree(joint);
+                 
++#ifdef PERF_REMIX
++                if ((fp->fkind == 0x43) && (joint == fp->joints[4]))
++                {
++                    // Slippy's height, a factor for each motion (Remix's tables)
++                    extern void remixPlayScaled(DObj*, u32);
++                    u32 motion = *(u32*)&fp->status_id;
++
++                    remixPlayScaled(joint, (motion & 0x10000) ? ((u32*)0x80576780)[motion & 0xFFFF] : ((u32*)0x805763A0)[motion]);
++                }
++                else
++#endif
+                 gcPlayDObjAnimJoint(joint);
+ 
+                 mobj = joint->mobj;
+diff --git a/src/ft/ftshadow.c b/src/ft/ftshadow.c
+index 495db5cdc..6c20ddd19 100644
+--- a/src/ft/ftshadow.c
++++ b/src/ft/ftshadow.c
+@@ -52,6 +52,13 @@ f32 ftShadowGetAltitude(Vec3f *a, Vec3f *b, f32 f)
+ }
+ 
+ // 0x8013AE60
++#ifdef PERF_REMIX
++extern void ftCommonFallSetStatus(GObj*);
++#define SHADOW_TEAMS ((SYColorRGBA*)0x805152D0) // Four teams
++#else
++#define SHADOW_TEAMS dFTCommonDataShadowColorTeams
++#endif
++
+ void ftShadowProcDisplay(GObj *shadow_gobj)
+ {
+     FTShadow *fs;
+@@ -95,7 +102,11 @@ void ftShadowProcDisplay(GObj *shadow_gobj)
+ 
+     fp = ftGetStruct(fighter_gobj);
+ 
++#ifdef PERF_REMIX
++    if (!(fp->is_invisible) && !(fp->is_shadow_hide) && (((u8*)0x80445B90)[fp->player] == 0))
++#else
+     if (!(fp->is_invisible) && !(fp->is_shadow_hide))
++#endif
+     {
+         Vec3f ga_last;
+         Vec3f pos_project;
+@@ -106,6 +117,18 @@ void ftShadowProcDisplay(GObj *shadow_gobj)
+             floor_line_id = fp->coll_data.floor_line_id;
+ 
+             ga_dist = 0;
++#ifdef PERF_REMIX
++            // Nobody stands on ground that went away
++            if (gMPCollisionYakumonoDObjs->dobjs[gMPCollisionVertexInfo->vertex_info[floor_line_id].yakumono_id]->user_data.s >= nMPYakumonoStatusOff)
++            {
++                ftCommonFallSetStatus(fp->fighter_gobj);
++
++                if (mpCollisionCheckProjectFloor(&DObjGetStruct(fighter_gobj)->translate.vec.f, &floor_line_id, &ga_dist, NULL, NULL) == FALSE)
++                {
++                    floor_line_id = -1;
++                }
++            }
++#endif
+         }
+         else if (mpCollisionCheckProjectFloor(&DObjGetStruct(fighter_gobj)->translate.vec.f, &floor_line_id, &ga_dist, NULL, NULL) == FALSE)
+         {
+@@ -131,6 +154,9 @@ void ftShadowProcDisplay(GObj *shadow_gobj)
+             {
+                 shadow_center = DObjGetStruct(fighter_gobj)->translate.vec.f.x;
+                 shadow_size = fp->attr->shadow_size;
++#ifdef PERF_REMIX
++                shadow_size *= ((f32*)0x80504F54)[fp->player];
++#endif
+                 shadow_calc_left = 0.0F, shadow_calc_right = 1984.0F;
+ 
+                 mpCollisionGetFloorEdgeL(floor_line_id, &vertex_pos0);
+@@ -299,10 +325,10 @@ void ftShadowProcDisplay(GObj *shadow_gobj)
+                             gSYTaskmanDLHeads[0]++,
+                             0,
+                             0,
+-                            dFTCommonDataShadowColorTeams[fp->team].r,
+-                            dFTCommonDataShadowColorTeams[fp->team].g,
+-                            dFTCommonDataShadowColorTeams[fp->team].b,
+-                            dFTCommonDataShadowColorTeams[fp->team].a
++                            SHADOW_TEAMS[fp->team].r,
++                            SHADOW_TEAMS[fp->team].g,
++                            SHADOW_TEAMS[fp->team].b,
++                            SHADOW_TEAMS[fp->team].a
+                         );
+                     }
+                     else gDPSetPrimColor
 diff --git a/src/ft/fttypes.h b/src/ft/fttypes.h
 index 4a8d08b10..db99962b3 100644
 --- a/src/ft/fttypes.h
@@ -366,14 +857,14 @@ index 1d4a7603b..1a6d5e251 100644
  
      case nGRZebesAcidStatusShake:
 diff --git a/src/gr/grdisplay.c b/src/gr/grdisplay.c
-index 6a7272280..52f107221 100644
+index 6a7272280..80748c206 100644
 --- a/src/gr/grdisplay.c
 +++ b/src/gr/grdisplay.c
 @@ -48,18 +48,28 @@ GRDisplayDesc dGRDisplayDescs[/* */] =
  //                               //
  // // // // // // // // // // // //
  
-+#ifdef PERF_OPT
++#if defined(PERF_OPT) || defined(PERF_REMIX)
 +extern sb32 sGRDisplayIsCutout;
 +#endif
 +
@@ -383,7 +874,7 @@ index 6a7272280..52f107221 100644
      gDPPipeSync(gSYTaskmanDLHeads[0]++);
      gSPClearGeometryMode(gSYTaskmanDLHeads[0]++, G_ZBUFFER);
      gDPSetRenderMode(gSYTaskmanDLHeads[0]++, G_RM_AA_OPA_SURF, G_RM_AA_OPA_SURF2);
-+#ifdef PERF_OPT
++#if defined(PERF_OPT) || defined(PERF_REMIX)
 +    gDPSetBlendColor(gSYTaskmanDLHeads[0]++, 0x00, 0x00, 0x00, (sGRDisplayIsCutout != FALSE) ? 0x80 : 0x08);
 +#endif
  
@@ -392,7 +883,7 @@ index 6a7272280..52f107221 100644
      gDPPipeSync(gSYTaskmanDLHeads[0]++);
      gSPSetGeometryMode(gSYTaskmanDLHeads[0]++, G_ZBUFFER);
      gDPSetRenderMode(gSYTaskmanDLHeads[0]++, G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2);
-+#ifdef PERF_OPT
++#if defined(PERF_OPT) || defined(PERF_REMIX)
 +    gDPSetBlendColor(gSYTaskmanDLHeads[0]++, 0x00, 0x00, 0x00, 0x08);
 +#endif
  }
@@ -402,7 +893,7 @@ index 6a7272280..52f107221 100644
      gDPPipeSync(gSYTaskmanDLHeads[0]++);
      gSPClearGeometryMode(gSYTaskmanDLHeads[0]++, G_ZBUFFER);
      gDPSetRenderMode(gSYTaskmanDLHeads[0]++, G_RM_AA_OPA_SURF, G_RM_AA_OPA_SURF2);
-+#ifdef PERF_OPT
++#if defined(PERF_OPT) || defined(PERF_REMIX)
 +    gDPSetBlendColor(gSYTaskmanDLHeads[0]++, 0x00, 0x00, 0x00, (sGRDisplayIsCutout != FALSE) ? 0x80 : 0x08);
 +#endif
      gDPPipeSync(gSYTaskmanDLHeads[1]++);
@@ -412,7 +903,7 @@ index 6a7272280..52f107221 100644
      gDPPipeSync(gSYTaskmanDLHeads[0]++);
      gSPSetGeometryMode(gSYTaskmanDLHeads[0]++, G_ZBUFFER);
      gDPSetRenderMode(gSYTaskmanDLHeads[0]++, G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2);
-+#ifdef PERF_OPT
++#if defined(PERF_OPT) || defined(PERF_REMIX)
 +    gDPSetBlendColor(gSYTaskmanDLHeads[0]++, 0x00, 0x00, 0x00, 0x08);
 +#endif
      gDPPipeSync(gSYTaskmanDLHeads[1]++);
@@ -422,7 +913,7 @@ index 6a7272280..52f107221 100644
      }
  }
  
-+#ifdef PERF_OPT
++#if defined(PERF_OPT) || defined(PERF_REMIX)
 +#ifndef GRDISPLAY_IS_CUTOUT
 +#define GRDISPLAY_IS_CUTOUT(gkind) TRUE
 +#endif
@@ -540,10 +1031,28 @@ index 293bf994b..7e0713d54 100644
          break;
  
 diff --git a/src/if/ifcommon.c b/src/if/ifcommon.c
-index aa23efe86..500958b32 100644
+index aa23efe86..e5c05299d 100644
 --- a/src/if/ifcommon.c
 +++ b/src/if/ifcommon.c
-@@ -2896,6 +2896,26 @@ void ifCommonBattlePauseInitInterface(s32 player)
+@@ -783,6 +783,17 @@ void ifCommonPlayerDamageProcDisplay(GObj *interface_gobj)
+     SObj *sobj, *sub_sobj;
+     IFDCharacter *ifchar;
+ 
++#ifdef PERF_REMIX
++    // Other colours for modes with hit points instead of percent: Remix's own way
++    extern void ifCommonPlayerDamageProcDisplay__remix(GObj*);
++    s32 mode = *(s32*)0x80466FF4;
++
++    if ((mode == 1) || ((mode != 2) && ((gSCManagerBattleState->gkind == 0x35) || (gSCManagerBattleState->gkind == 0xAD))))
++    {
++        ifCommonPlayerDamageProcDisplay__remix(interface_gobj);
++        return;
++    }
++#endif
+     sobj = SObjGetStruct(interface_gobj);
+ 
+     lbCommonPrepSObjAttr(gSYTaskmanDLHeads, sobj);
+@@ -2896,6 +2907,26 @@ void ifCommonBattlePauseInitInterface(s32 player)
      ifCommonBattlePauseMakeInterface(player);
  }
  
@@ -570,7 +1079,7 @@ index aa23efe86..500958b32 100644
  // 0x8011403C
  void ifCommonBattleGoUpdateInterface(void)
  {
-@@ -2907,7 +2927,11 @@ void ifCommonBattleGoUpdateInterface(void)
+@@ -2907,7 +2938,11 @@ void ifCommonBattleGoUpdateInterface(void)
  
      for (player = 0; player < (ARRAY_COUNT(gSCManagerBattleState->players) + ARRAY_COUNT(gSYControllerDevices)) / 2; player++) // WARNING: GMCOMMON_PLAYERS_MAX and MAX_CONTROLLERS should be identical
      {
@@ -583,14 +1092,14 @@ index aa23efe86..500958b32 100644
              if (gSCManagerBattleState->players[player].pkind != nFTPlayerKindNot)
              {
 diff --git a/src/lb/lbcommon.c b/src/lb/lbcommon.c
-index fc400b36f..348c2e0a6 100644
+index fc400b36f..31884a685 100644
 --- a/src/lb/lbcommon.c
 +++ b/src/lb/lbcommon.c
 @@ -2242,7 +2242,12 @@ void lbCommonDrawSObjBitmap
              scManagerRunPrintGObjStatus();
          }
      }
-+#ifdef PERF_OPT
++#if defined(PERF_OPT) || defined(PERF_REMIX)
 +    // (and not below the screen either: such a strip draws nothing, but its texture was loaded all the same)
 +    if ((yy >= sLBCommonScissorYMin) && (y < sLBCommonScissorYMax))
 +#else
@@ -603,11 +1112,486 @@ index fc400b36f..348c2e0a6 100644
          
          if (bitmap->buf != sLBCommonPrevBitmapBuf)
          {
-+            syCacheNew(dl, 0x60);
++            syCacheNewDL(dl, 0x60);
 +
              switch (sprite->bmsiz)
              {
              case G_IM_SIZ_4b:
+@@ -2314,7 +2321,9 @@ void lbCommonDrawSObjBitmap
+                 );
+                 gDPLoadSync(dl++);
+                 gDPLoadBlock(dl++, G_TX_LOADTILE, 0, 0, (((bitmap->width_img * tex_height) + 3) >> 2) - 1, 0);
++#if !defined(PERF_OPT) || defined(PERF_NO_TRIM_CODE) // (nothing drawn since the last)
+                 gDPPipeSync(dl++);
++#endif
+                 gDPSetTile
+                 (
+                     dl++,
+@@ -2362,7 +2371,9 @@ void lbCommonDrawSObjBitmap
+                 );
+                 gDPLoadSync(dl++);
+                 gDPLoadBlock(dl++, G_TX_LOADTILE, 0, 0, (((bitmap->width_img * tex_height) + 1) >> G_IM_SIZ_8b_SHIFT) - 1, 0);
++#if !defined(PERF_OPT) || defined(PERF_NO_TRIM_CODE) // (nothing drawn since the last)
+                 gDPPipeSync(dl++);
++#endif
+                 gDPSetTile
+                 (
+                     dl++,
+@@ -2410,7 +2421,9 @@ void lbCommonDrawSObjBitmap
+                 );
+                 gDPLoadSync(dl++);
+                 gDPLoadBlock(dl++, G_TX_LOADTILE, 0, 0, (((bitmap->width_img * tex_height) + 1) >> G_IM_SIZ_16b_SHIFT) - 2, 0);
++#if !defined(PERF_OPT) || defined(PERF_NO_TRIM_CODE) // (nothing drawn since the last)
+                 gDPPipeSync(dl++);
++#endif
+                 gDPSetTile
+                 (
+                     dl++,
+@@ -2458,7 +2471,9 @@ void lbCommonDrawSObjBitmap
+                 );
+                 gDPLoadSync(dl++);
+                 gDPLoadBlock(dl++, G_TX_LOADTILE, 0, 0, (((bitmap->width_img * tex_height) + 1) >> G_IM_SIZ_32b_SHIFT) - 2, 0);
++#if !defined(PERF_OPT) || defined(PERF_NO_TRIM_CODE) // (nothing drawn since the last)
+                 gDPPipeSync(dl++);
++#endif
+                 gDPSetTile
+                 (
+                     dl++,
+diff --git a/src/lb/lbparticle.c b/src/lb/lbparticle.c
+index 696d2fd6f..7712020bd 100644
+--- a/src/lb/lbparticle.c
++++ b/src/lb/lbparticle.c
+@@ -1414,6 +1414,12 @@ LBParticle* lbParticleUpdateStruct(LBParticle *this_pc, LBParticle *other_pc, s3
+     return this_pc->next;
+ }
+ 
++#ifdef PERF_REMIX
++// Smash Remix has textures of its own from number 47 on, whatever the bank
++#define LB_PARTICLE_TEXTURE(bank, id) (((id) < 47) ? sLBParticleTextureBanks[bank][id] : ((LBTexture**)0x80486070)[(id) - 47])
++#else
++#define LB_PARTICLE_TEXTURE(bank, id) sLBParticleTextureBanks[bank][id]
++#endif
+ // 0x800D0C74
+ void lbParticleStructFuncRun(GObj *gobj)
+ {
+@@ -1806,17 +1812,17 @@ void lbParticleDrawTextures(GObj *gobj)
+                             
+                             bank_id = pc->bank_id & 7;
+ 
+-                            fmt = sLBParticleTextureBanks[bank_id][pc->texture_id]->fmt;
+-                            siz = sLBParticleTextureBanks[bank_id][pc->texture_id]->siz;
++                            fmt = LB_PARTICLE_TEXTURE(bank_id, pc->texture_id)->fmt;
++                            siz = LB_PARTICLE_TEXTURE(bank_id, pc->texture_id)->siz;
+                             
+-                            width = sLBParticleTextureBanks[bank_id][pc->texture_id]->width;
+-                            height = sLBParticleTextureBanks[bank_id][pc->texture_id]->height;
++                            width = LB_PARTICLE_TEXTURE(bank_id, pc->texture_id)->width;
++                            height = LB_PARTICLE_TEXTURE(bank_id, pc->texture_id)->height;
+                             
+-                            image = sLBParticleTextureBanks[bank_id][pc->texture_id]->data[pc->frame_id];
++                            image = LB_PARTICLE_TEXTURE(bank_id, pc->texture_id)->data[pc->frame_id];
+                             
+                             if (fmt == G_IM_FMT_CI)
+                             {
+-                                p_palette = &sLBParticleTextureBanks[bank_id][pc->texture_id]->data[sLBParticleTextureBanks[bank_id][pc->texture_id]->count];
++                                p_palette = &LB_PARTICLE_TEXTURE(bank_id, pc->texture_id)->data[LB_PARTICLE_TEXTURE(bank_id, pc->texture_id)->count];
+                                 
+                                 palette = (!(pc->flags & LBPARTICLE_FLAG_SHAREDPAL)) ? p_palette[pc->frame_id] : p_palette[0];
+                             }
+@@ -2065,7 +2071,11 @@ void lbParticleDrawTextures(GObj *gobj)
+                                     PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT
+                                 );
+                             }
++#ifdef PERF_HASH
++                            else if (FALSE)
++#else
+                             else if (pc->flags & LBPARTICLE_FLAG_NOISE)
++#endif
+                             {
+                                 gDPSetCombineLERP
+                                 (
+@@ -2078,7 +2088,11 @@ void lbParticleDrawTextures(GObj *gobj)
+                             
+                             if (pc->flags & LBPARTICLE_FLAG_DITHER)
+                             {
++#ifdef PERF_HASH // (random on the N64: no two runs would match)
++                                ac = G_AC_THRESHOLD;
++#else
+                                 ac = G_AC_DITHER;
++#endif
+                             }
+                             else
+                             {
+diff --git a/src/lb/lbreloc.c b/src/lb/lbreloc.c
+index 125f9d6e9..a97acf639 100644
+--- a/src/lb/lbreloc.c
++++ b/src/lb/lbreloc.c
+@@ -131,6 +131,55 @@ void lbRelocReadDmaTableEntry(u32 entry_id)
+     );
+ }
+ 
++#if (defined(PERF_OPT) || defined(PERF_REMIX)) && !defined(PERF_NO_TRIM)
++// Each gsDPPipeSync makes the graphics chip wait 50 cycles, needed or not, and the models are full of ones with nothing
++// drawn since the last: some 500 in a picture, .02 to .03 of a frame. It only has to come between drawing and a change of
++// mode, so within a display list the others can go. But for those after a G_LOADTLUT: on the N64 the next texture's address
++// would reach the chip before the end of the palette has been read, and its last colors come out wrong (not so in Ares).
++// Whatever isn't known to draw nothing counts as drawing.
++void lbRelocTrimSyncs(u32 *w, u32 bytes_num)
++{
++    u32 *end = (u32*)((uintptr_t)w + (bytes_num & ~7));
++    sb32 is_synced = FALSE;
++
++    for (; w < end; w += 2)
++    {
++        switch (w[0] >> 24)
++        {
++        case (u8)G_RDPPIPESYNC:
++            if ((w[0] != 0xE7000000) || (w[1] != 0))
++            {
++                is_synced = FALSE;
++            }
++            else if (is_synced != FALSE)
++            {
++                w[0] = 0xE0000000; // gsSPNoOp: the graphics chip never sees it
++            }
++            else is_synced = TRUE;
++            break;
++
++        case (u8)G_SETOTHERMODE_L: case (u8)G_SETOTHERMODE_H: case (u8)G_SETCOMBINE: case (u8)G_SETTIMG:
++        case (u8)G_SETTILE: case (u8)G_SETTILESIZE: case (u8)G_LOADBLOCK:
++        case (u8)G_RDPLOADSYNC: case (u8)G_RDPTILESYNC: case (u8)G_SETPRIMCOLOR: case (u8)G_SETENVCOLOR:
++        case (u8)G_SETBLENDCOLOR: case (u8)G_SETFOGCOLOR: case (u8)G_TEXTURE: case (u8)G_GEOMETRYMODE:
++        case (u8)G_VTX: case (u8)G_MTX: case (u8)G_POPMTX: case (u8)G_MOVEWORD: case (u8)G_MOVEMEM: // (these never reach the graphics chip)
++            break;
++
++        case (u8)G_DL: // The materials in segment 0xE: textures and colors only
++            if ((w[0] != 0xDE000000) || ((w[1] >> 24) != 0x0E))
++            {
++                is_synced = FALSE;
++            }
++            break;
++
++        default:
++            is_synced = FALSE;
++            break;
++        }
++    }
++}
++#endif
++
+ void lbRelocLoadAndRelocFile(u32 file_id, void *ram_dst, u32 bytes_num, s32 loc)
+ {
+     u16 *file_id_extern;
+@@ -155,7 +204,28 @@ void lbRelocLoadAndRelocFile(u32 file_id, void *ram_dst, u32 bytes_num, s32 loc)
+     else lbRelocAddStatusBufferFile(file_id, ram_dst);
+     
+     reloc_intern = sLBRelocCurrentTableEntry->reloc_intern_offset;
+-    
++
++#ifdef PERF_HASH
++    // The random part of alpha compare off, and noise out of the combiner: no two runs would match on the N64
++    {
++        u32 *w = ram_dst;
++
++        for (; w < (u32*)((uintptr_t)ram_dst + (bytes_num & ~7)); w += 2)
++        {
++            if ((w[0] == 0xE200001E) && (w[1] == G_AC_DITHER))
++            {
++                w[1] = G_AC_THRESHOLD;
++            }
++        }
++    }
++#endif
++
++#if (defined(PERF_OPT) || defined(PERF_REMIX)) && !defined(PERF_NO_TRIM)
++    if (loc != nLBFileLocationForce) // (those are the fighters' motions, loaded during the match)
++    {
++        lbRelocTrimSyncs(ram_dst, bytes_num);
++    }
++#endif
+     while (reloc_intern != 0xFFFF)
+     {
+         intern_desc = (LBRelocDesc*) ((uintptr_t)ram_dst + (reloc_intern * sizeof(u32)));
+diff --git a/src/libultra/gu/mtxcatf.c b/src/libultra/gu/mtxcatf.c
+index 7cac5abd5..d02683e0d 100644
+--- a/src/libultra/gu/mtxcatf.c
++++ b/src/libultra/gu/mtxcatf.c
+@@ -1,5 +1,29 @@
+ #include <PR/guint.h>
+ 
++#ifdef __GNUC__
++// The same sums in the same order, without the loops (GCC builds this one for the optimized game only)
++void guMtxCatF(float mf[4][4], float nf[4][4], float res[4][4])
++{
++	float temp[4][4];
++	int i;
++
++	for (i = 0; i < 4; i++)
++	{
++		float a = mf[i][0], b = mf[i][1], c = mf[i][2], d = mf[i][3];
++
++		temp[i][0] = a * nf[0][0] + b * nf[1][0] + c * nf[2][0] + d * nf[3][0];
++		temp[i][1] = a * nf[0][1] + b * nf[1][1] + c * nf[2][1] + d * nf[3][1];
++		temp[i][2] = a * nf[0][2] + b * nf[1][2] + c * nf[2][2] + d * nf[3][2];
++		temp[i][3] = a * nf[0][3] + b * nf[1][3] + c * nf[2][3] + d * nf[3][3];
++	}
++	for (i = 0; i < 16; i += 4) // As whole numbers: result and input may be the same
++	{
++		int *to = (int*)res + i, *from = (int*)temp + i;
++
++		to[0] = from[0]; to[1] = from[1]; to[2] = from[2]; to[3] = from[3];
++	}
++}
++#else
+ void guMtxCatF(float mf[4][4], float nf[4][4], float res[4][4])
+ {
+ 	int	i, j, k;
+@@ -21,3 +45,4 @@ void guMtxCatF(float mf[4][4], float nf[4][4], float res[4][4])
+ 		}
+ 	}
+ }
++#endif
+diff --git a/src/libultra/n_audio/n_env.c b/src/libultra/n_audio/n_env.c
+index 5077933e6..c0e0b96cc 100644
+--- a/src/libultra/n_audio/n_env.c
++++ b/src/libultra/n_audio/n_env.c
+@@ -2,6 +2,10 @@
+ #include <n_audio/n_synthInternals.h>
+ #include <n_audio/n_seqp.h>
+ 
++// The optimized game has what makes the sound's command lists ("pulls") in n_pulls.c, which is this file with only those in it:
++// GCC builds that one. The rest stays with the original compiler (its -O3 has calls of its own kind inside this file)
++#ifndef N_PULLS
++
+ #define KILL_TIME	50000	/* 50 ms */
+ 
+ typedef struct ALWhatever80026094_sub
+@@ -479,9 +483,13 @@ void alN_PVoiceNew(N_PVoice *mv, ALDMANew dmaNew, ALHeap *hp)
+ 
+ /////////////////////////////////////////////////////////
+ // n_load.c
++#endif
+ #define ADPCMFBYTES      9
+ #define LFSAMPLES        4
++#ifndef N_PULLS
+ 
++#endif
++#if defined(N_PULLS) || !defined(PERF_OPT)
+ static
+   Acmd *_decodeChunk(Acmd *ptr, N_PVoice *f, s32 tsam, s32 nbytes, s16 outp, s16 inp, u32 flags);
+ 
+@@ -658,6 +666,8 @@ Acmd *n_alAdpcmPull(N_PVoice *filter, s16 *outp, s32 outCount, Acmd *p)
+   
+   return ptr;
+ }
++#endif
++#ifndef N_PULLS
+ 
+ s32
+   n_alLoadParam(N_PVoice *filter, s32 paramID, void *param)
+@@ -736,6 +746,8 @@ s32
+   }
+ }
+ 
++#endif
++#if defined(N_PULLS) || !defined(PERF_OPT)
+ Acmd *_decodeChunk(Acmd *ptr, N_PVoice *f, s32 tsam,
+ 		   s32 nbytes, s16 outp, s16 inp, u32 flags)
+ {
+@@ -771,6 +783,8 @@ Acmd *_decodeChunk(Acmd *ptr, N_PVoice *f, s32 tsam,
+   f->dc_first = 0;
+   return ptr;
+ }
++#endif
++#ifndef N_PULLS
+ /////////////////////////////////////////////////////////
+ 
+ /////////////////////////////////////////////////////////
+@@ -782,7 +796,9 @@ extern u32 rate_num, rate_cnt, rate_max, rate_min;
+ extern u32 vol_num, vol_cnt, vol_max, vol_min;
+ #endif
+ 
++#endif
+ #define N_EQPOWER_LENGTH 128
++#ifndef N_PULLS
+ 
+ s16 n_eqpower[ N_EQPOWER_LENGTH ] = {
+     32767,  32764,  32757,  32744,  32727,  32704,
+@@ -818,6 +834,8 @@ extern f64 _ldexpf(f64 in, s32 ex);
+ /*
+  * prototypes for private enveloper functions
+  */
++#endif
++#if defined(N_PULLS) || !defined(PERF_OPT)
+ static  Acmd *_pullSubFrame(N_PVoice *pv, s16 *inp, s16 *outp, s32 outCount,
+                              Acmd *p) ;
+ 
+@@ -1105,6 +1123,8 @@ Acmd *n_alEnvmixerPull(N_PVoice *filter, s32 sampleOffset, Acmd *p)
+ #endif
+   return ptr;
+ }
++#endif
++#ifndef N_PULLS
+ 
+ s32
+   n_alEnvmixerParam(N_PVoice *filter, s32 paramID, void *param)
+@@ -1144,6 +1164,8 @@ s32
+   return 0;
+ }
+ 
++#endif
++#if defined(N_PULLS) || !defined(PERF_OPT)
+ static
+   Acmd* _pullSubFrame(N_PVoice *filter, s16 *inp, s16 *outp, s32 outCount,
+ 		      Acmd *p) 
+@@ -1445,6 +1467,8 @@ Acmd *n_alAuxBusPull(s32 sampleOffset, Acmd *p)
+     ptr = n_alEnvmixerPull(sources[i],sampleOffset,ptr);
+   return ptr;
+ }
++#endif
++#ifndef N_PULLS
+ 
+ /////////////////////////////////////////////////////////////
+ 
+@@ -1454,6 +1478,8 @@ Acmd *n_alAuxBusPull(s32 sampleOffset, Acmd *p)
+ /***********************************************************************
+  * Resampler filter public interfaces
+  ***********************************************************************/
++#endif
++#if defined(N_PULLS) || !defined(PERF_OPT)
+ Acmd *n_alResamplePull(N_PVoice *e, s16 *outp, Acmd *p) 
+ {
+     Acmd        *ptr = p;
+@@ -1525,6 +1551,8 @@ Acmd *n_alResamplePull(N_PVoice *e, s16 *outp, Acmd *p)
+ #endif
+     return ptr;
+ }
++#endif
++#ifndef N_PULLS
+ 
+ s32 n_alResampleParam(N_PVoice *filter, s32 paramID, void *param)
+ {
+@@ -1566,13 +1594,16 @@ s32 n_alResampleParam(N_PVoice *filter, s32 paramID, void *param)
+ /////////////////////////////////////////////////////////////
+ // n_reverb.c
+ 
++#endif
+ #define RANGE 2
++#ifndef N_PULLS
+ 
+ #ifdef AUD_PROFILE
+ extern u32 cnt_index, reverb_num, reverb_cnt, reverb_max, reverb_min, lastCnt[];
+ extern u32 load_num, load_cnt, load_max, load_min, save_num, save_cnt, save_max, save_min;
+ #endif
+ 
++#endif
+ /*
+  * macros
+  */
+@@ -1591,6 +1622,7 @@ Acmd *_n_filterBuffer(ALLowPass *lp, s32 buff, Acmd *p);
+ extern f32  _doModFunc(ALDelay *d, s32 count);
+ extern s32 L_INC[];
+ 
++#if defined(N_PULLS) || !defined(PERF_OPT)
+ /***********************************************************************
+  * Reverb filter public interfaces
+  ***********************************************************************/
+@@ -1696,6 +1728,8 @@ Acmd *n_alFxPull(s32 sampleOffset,
+ #endif
+   return ptr;
+ }
++#endif
++#ifndef N_PULLS
+ 
+ /*
+  * This routine gets called by alSynSetFXParam. No checking takes place to
+@@ -1770,6 +1804,8 @@ s32 n_alFxParamHdl(void *filter, s32 paramID, void *param)
+ 	return 0;
+ }
+ 
++#endif
++#if defined(N_PULLS) || !defined(PERF_OPT)
+ Acmd *_n_loadOutputBuffer(ALFx *r, ALDelay *d, s32 buff, Acmd *p)
+ {
+   Acmd        *ptr = p;
+@@ -1971,6 +2007,8 @@ f32 _doModFunc(ALDelay *d, s32 count)
+ 
+   return(d->rsgain * val);
+ }
++#endif
++#ifndef N_PULLS
+ 
+ #undef RANGE
+ #undef CONVERT
+@@ -2215,6 +2253,8 @@ Acmd *n_alAudioFrame(Acmd *cmdList, s32 *cmdLen, s16 *outBuf, s32 outLen)
+ // n_save.c
+ 
+ // 0x2D2BC
++#endif
++#if defined(N_PULLS) || !defined(PERF_OPT)
+ Acmd *n_alSavePull( s32 sampleOffset, Acmd *p)
+ {
+ 	Acmd        *ptr = p;
+@@ -2233,6 +2273,8 @@ Acmd *n_alSavePull( s32 sampleOffset, Acmd *p)
+ #endif
+ 	return ptr;
+ }
++#endif
++#ifndef N_PULLS
+ 
+ ////////////////////////////////////////////////////////////////////////////////
+ 
+@@ -2241,6 +2283,8 @@ Acmd *n_alSavePull( s32 sampleOffset, Acmd *p)
+ // n_mainbus.c
+ 
+ //0x2D248
++#endif
++#if defined(N_PULLS) || !defined(PERF_OPT)
+ Acmd *n_alMainBusPull( s32 sampleOffset, Acmd *p)
+ {
+ 	Acmd        *ptr = p;
+@@ -2265,6 +2309,8 @@ Acmd *n_alMainBusPull( s32 sampleOffset, Acmd *p)
+ 
+ 	return ptr;
+ }
++#endif
++#ifndef N_PULLS
+ 
+ ////////////////////////////////////////////////////////////////////////////////
+ 
+@@ -4430,6 +4476,9 @@ void func_80027458_28058(void)
+ 
+ s32 func_800264A4_270A4();
+ void func_8002668C_2728C(ALWhatever8009EE0C*);
++#ifdef __GNUC__
++static // as it is below
++#endif
+ ALWhatever8009EDD0_siz34* func_80026844_27444(void *id);
+ ALWhatever8009EDD0_siz34* func_80026958_27558(void *id);
+ ALWhatever8009EE0C* func_80026A6C_2766C(void *arg0);
+@@ -5456,4 +5505,5 @@ void func_80026070_26C70(u8 arg0)
+ 		arg0 = 127;
+ 	}
+ 	D_8009EDD0_406D0.unk_alsound_0x5A = arg0;
+-}
+\ No newline at end of file
++}
++#endif
+diff --git a/src/libultra/n_audio/n_pulls.c b/src/libultra/n_audio/n_pulls.c
+new file mode 100644
+index 000000000..3ccaa2361
+--- /dev/null
++++ b/src/libultra/n_audio/n_pulls.c
+@@ -0,0 +1,9 @@
++#ifdef PERF_OPT
++#define N_PULLS // see n_env.c
++#include "common.h"
++// All the memory in use here is where the CPU sees it without its tables
++#undef osVirtualToPhysical
++#define osVirtualToPhysical(p) ((u32)(p) & 0x1FFFFFFF)
++extern short n_eqpower[];
++#include "n_env.c"
++#endif
 diff --git a/src/mn/mn1pmode/mn1pmode.c b/src/mn/mn1pmode/mn1pmode.c
 index 9b0f3770a..89e2ff898 100644
 --- a/src/mn/mn1pmode/mn1pmode.c
@@ -2284,6 +3268,62 @@ index f481c8d2e..d889b7b96 100644
  	{
  		if (sMNVSResultsIsTeamBattle == FALSE)
  		{
+diff --git a/src/mp/mpprocess.c b/src/mp/mpprocess.c
+index 50491bac8..490df09f6 100644
+--- a/src/mp/mpprocess.c
++++ b/src/mp/mpprocess.c
+@@ -456,7 +456,11 @@ sb32 mpProcessUpdateMain(MPCollData *coll_data, sb32 (*proc_coll)(MPCollData*, G
+         translate->y += add_y;
+         translate->z += add_z;
+ 
++#ifdef PERF_REMIX
++        result = syRemixCallF(coll_data, gobj, flags, proc_coll);
++#else
+         result = proc_coll(coll_data, gobj, flags);
++#endif
+     }
+     coll_data->update_tic = gMPCollisionUpdateTic;
+ 
+@@ -1935,6 +1939,12 @@ sb32 mpProcessCheckTestCeilCollisionAdjNew(MPCollData *coll_data)
+     return FALSE;
+ }
+ 
++#ifdef PERF_REMIX
++#define mpProcessCallProcMap(proc_map, gobj) syRemixCallF(gobj, gobj, 0, proc_map)
++#else
++#define mpProcessCallProcMap(proc_map, gobj) proc_map(gobj)
++#endif
++
+ // 0x800DD160
+ void mpProcessRunCeilCollisionAdjNew(MPCollData *coll_data)
+ {
+@@ -2026,7 +2036,7 @@ sb32 mpProcessCheckTestFloorCollisionAdjNew(MPCollData *coll_data, sb32(*proc_ma
+ 
+     mpCollisionCheckFloorLineCollisionSame(&sp4C, &sp40, &coll_data->line_coll_dist, &coll_data->floor_line_id, &coll_data->floor_flags, &coll_data->floor_angle);
+ 
+-    if ((var_v0 != 0) && (!(coll_data->floor_flags & MAP_VERTEX_COLL_PASS) || (coll_data->floor_line_id != coll_data->ignore_line_id)) && ((proc_map == NULL) || (proc_map(gobj) != FALSE)))
++    if ((var_v0 != 0) && (!(coll_data->floor_flags & MAP_VERTEX_COLL_PASS) || (coll_data->floor_line_id != coll_data->ignore_line_id)) && ((proc_map == NULL) || (mpProcessCallProcMap(proc_map, gobj) != FALSE)))
+     {
+         coll_data->mask_curr |= MAP_FLAG_FLOOR;
+ 
+@@ -2044,7 +2054,7 @@ sb32 mpProcessCheckTestFloorCollisionAdjNew(MPCollData *coll_data, sb32(*proc_ma
+ 
+                 if (!(coll_data->floor_flags & MAP_VERTEX_COLL_PASS) || (coll_data->floor_line_id != coll_data->ignore_line_id))
+                 {
+-                    if ((proc_map == NULL) || (proc_map(gobj) != FALSE))
++                    if ((proc_map == NULL) || (mpProcessCallProcMap(proc_map, gobj) != FALSE))
+                     {
+                         coll_data->mask_curr |= MAP_FLAG_FLOOR;
+ 
+@@ -2066,7 +2076,7 @@ sb32 mpProcessCheckTestFloorCollisionAdjNew(MPCollData *coll_data, sb32(*proc_ma
+ 
+                 if (!(coll_data->floor_flags & MAP_VERTEX_COLL_PASS) || (coll_data->floor_line_id != coll_data->ignore_line_id))
+                 {
+-                    if ((proc_map == NULL) || (proc_map(gobj) != FALSE))
++                    if ((proc_map == NULL) || (mpProcessCallProcMap(proc_map, gobj) != FALSE))
+                     {
+                         coll_data->mask_curr |= MAP_FLAG_FLOOR;
+ 
 diff --git a/src/sc/sc19xx.h b/src/sc/sc19xx.h
 new file mode 100644
 index 000000000..b59fa661a
@@ -2313,17 +3353,21 @@ index 000000000..b59fa661a
 +#endif
 diff --git a/src/sc/sc19xx_test.h b/src/sc/sc19xx_test.h
 new file mode 100644
-index 000000000..57a3529d8
+index 000000000..b9c777186
 --- /dev/null
 +++ b/src/sc/sc19xx_test.h
-@@ -0,0 +1,151 @@
+@@ -0,0 +1,396 @@
 +/*
 + * Plays the controllers by itself, to try 19XX's features without anyone at them (build.sh 19xx script N).
 + * 1: from the characters through the stage select, a pause and a runback. 2: a timed stock match with handicaps.
 + * 3: two on two. 4 and 5: hazards off, with CPUs. 6 and 7: training on the new stages. 8: 1 on 1 on Final Destination.
 + * 9: back from the characters to the title, and in again, with a 7 minute timer set on the way
++ * 20: everything at random (Smash Remix)
++ * 30: a recorded match, from power-on (Smash Remix; KREC=file remix/build.sh script 30)
++ * 10 to 12: a hand held over every character, over and over: versus, 1P game, training (also without 19XX)
 + */
 +#include <sys/controller.h>
++#include <ft/fighter.h>
 +
 +typedef struct SC19XXTestStep
 +{
@@ -2378,12 +3422,139 @@ index 000000000..57a3529d8
 +	{ 0xFF, 0, 0, 0, 0, 0, 0 }
 +};
 +
++#if PERF_SCRIPT >= 10
++// A line a second to the PC over the EverDrive X7's USB (nothing happens on anything else, Ares included): is the
++// game still running, is it still drawing, and what is the graphics chip at. See scautodemo.c for the registers
++#include <sc/scusb.h>
++
++extern u32 dSYTaskmanUpdateCount, dSYTaskmanFrameCount;
++
++static char *sc19XXTestPutHex(char *s, u32 value)
++{
++	s32 i;
++
++	*s++ = ' ';
++
++	for (i = 28; i >= 0; i -= 4)
++	{
++		*s++ = "0123456789ABCDEF"[(value >> i) & 15];
++	}
++	return s;
++}
++
++static void sc19XXTestReport(u32 reads)
++{
++	static u32 text[SCPERF_USB_SIZE / 4];
++	static u32 frames, dump = 0x80130000;
++	static sb32 is_hung;
++	char *s = (char*)text;
++	s32 i, size;
++
++	if (sSCPerfIsUSB == FALSE)
++	{
++		// Once a second until the PC is there: right after power on it may not be yet
++		if ((reads % 60) == 30)
++		{
++			scAutoDemoPerfInitUSB();
++		}
++		return;
++	}
++	scAutoDemoPerfListenUSB();
++
++	if ((is_hung == FALSE) && ((reads % 60) != 0))
++	{
++		return;
++	}
++	if (dSYTaskmanFrameCount != frames)
++	{
++		is_hung = FALSE; // Drawing again
++	}
++	// Nothing drawn for a second, after drawing well: all the memory the drawing is made in, once. "RAM ", the address,
++	// 504 bytes, over and over: the graphics chip's commands, the display lists, the models
++	if ((is_hung != FALSE) && (dump < 0x80390000))
++	{
++		s32 k;
++
++		for (k = 0; (k < 8) && (dump < 0x80390000); k++)
++		{
++			u32 *p = (u32*)(dump | 0x20000000);
++
++			scAutoDemoPerfWriteCart(SCPERF_ED_USB_CFG, 0xC000);
++			scAutoDemoPerfWriteCart(SCPERF_ED_USB_DAT, 0x52414D20);
++			scAutoDemoPerfWriteCart(SCPERF_ED_USB_DAT + 4, dump);
++
++			for (i = 0; i < 126; i++)
++			{
++				scAutoDemoPerfWriteCart(SCPERF_ED_USB_DAT + 8 + (i * 4), p[i]);
++			}
++			scAutoDemoPerfWriteCart(SCPERF_ED_USB_CFG, 0xC200);
++
++			if (scAutoDemoPerfWaitUSB() == FALSE)
++			{
++				return;
++			}
++			dump += 504;
++		}
++		return;
++	}
++	if ((reads % 60) != 0)
++	{
++		return;
++	}
++	dump = 0x80130000;
++	is_hung = ((dSYTaskmanFrameCount == frames) && (frames > 3)) ? TRUE : FALSE;
++	frames = dSYTaskmanFrameCount;
++
++	*s++ = 'H';
++	*s++ = 'B';
++	s = sc19XXTestPutHex(s, (gSCManagerSceneData.scene_curr << 16) | reads);
++	s = sc19XXTestPutHex(s, dSYTaskmanUpdateCount);
++	s = sc19XXTestPutHex(s, dSYTaskmanFrameCount);
++	s = sc19XXTestPutHex(s, IO_READ(DPC_STATUS_REG));
++	s = sc19XXTestPutHex(s, IO_READ(DPC_START_REG));
++	s = sc19XXTestPutHex(s, IO_READ(DPC_CURRENT_REG));
++	s = sc19XXTestPutHex(s, IO_READ(DPC_END_REG));
++	s = sc19XXTestPutHex(s, IO_READ(SP_STATUS_REG));
++	s = sc19XXTestPutHex(s, IO_READ(VI_ORIGIN_REG));
++
++	// (other scenes have other things there: the stage select killed the test here)
++	if ((gSCManagerSceneData.scene_curr >= nSCKindPlayersVS) && (gSCManagerSceneData.scene_curr <= nSCKind1PBonus2Players) && (gGCCommonLinks[nGCCommonLinkIDFighter] != NULL)
++		&& (gGCCommonLinks[nGCCommonLinkIDFighter]->user_data.p != NULL))
++	{
++		s = sc19XXTestPutHex(s, ftGetStruct(gGCCommonLinks[nGCCommonLinkIDFighter])->fkind);
++	}
++	*s++ = '\n';
++	*s++ = ' ';
++	*s++ = ' ';
++	*s++ = ' ';
++	size = (s - (char*)text) & ~3; // The cart takes whole words
++
++	scAutoDemoPerfWriteCart(SCPERF_ED_USB_CFG, 0xC000);
++
++	for (i = 0; i < size / 4; i++)
++	{
++		scAutoDemoPerfWriteCart(SCPERF_ED_USB_DAT + SCPERF_USB_SIZE - size + (i * 4), text[i]);
++	}
++	scAutoDemoPerfWriteCart(SCPERF_ED_USB_CFG, 0xC200 | (SCPERF_USB_SIZE - size));
++	scAutoDemoPerfWaitUSB();
++}
++#endif
++
++#if PERF_SCRIPT == 30
++u32 sSCReplayReads, sSCReplayScenes, sSCReplayLog[64][4]; // Where each scene began, and its updates and pictures
++#endif
++
 +void sc19XXTestInput(OSContPad *pads)
 +{
 +	static u8 scene = 0xFF;
 +	static u16 reads;
 +	SC19XXTestStep *step;
 +	s32 i;
++
++	osContGetReadData(pads);
++#ifdef SC_TEST_WATCH
++	SC_TEST_WATCH();
++#endif
 +
 +	if (scene != gSCManagerSceneData.scene_curr)
 +	{
@@ -2392,6 +3563,118 @@ index 000000000..57a3529d8
 +	}
 +	reads++;
 +
++#if PERF_SCRIPT >= 10
++	sc19XXTestReport(reads);
++
++#if PERF_SCRIPT == 30
++	// One entry for each reading: y, x and the buttons of two players, little-endian as the emulator had them
++	{
++		extern u32 dSYTaskmanUpdateCount, dSYTaskmanFrameCount;
++		OSIntMask mask;
++		u32 w[2];
++
++		if ((sSCReplayReads == 0) || (scene != sSCReplayLog[(sSCReplayScenes - 1) & 63][1]))
++		{
++			sSCReplayLog[sSCReplayScenes & 63][0] = sSCReplayReads;
++			sSCReplayLog[sSCReplayScenes++ & 63][1] = scene;
++		}
++		sSCReplayLog[(sSCReplayScenes - 1) & 63][2] = dSYTaskmanUpdateCount;
++		sSCReplayLog[(sSCReplayScenes - 1) & 63][3] = dSYTaskmanFrameCount;
++		w[0] = w[1] = 0;
++
++		// Loading takes longer here than on the emulator it was recorded on: in the menus the recording waits for the scene
++		if (((scene == nSCKindModeSelect) || (scene == nSCKindVSMode) || (scene == nSCKindPlayersVS) || (scene == nSCKindMaps) || (scene == nSCKindTitle))
++			&& (dSYTaskmanUpdateCount < ((scene == nSCKindTitle) ? 4 : 12)))
++		{
++			// (and in this one, the press that opened the menu isn't made again in it)
++			if ((scene == nSCKindModeSelect) && (sSCReplayReads < 641)) sSCReplayReads = 641;
++			if ((scene == nSCKindVSMode) && (sSCReplayReads < 662)) sSCReplayReads = 662;
++		}
++		else if (sSCReplayReads < REPLAY_COUNT)
++		{
++			mask = osSetIntMask(OS_IM_NONE);
++			while (IO_READ(PI_STATUS_REG) & 3) {}
++			w[0] = *(vu32*)(0xB0000000 + REPLAY_ROM + (sSCReplayReads * 8));
++			while (IO_READ(PI_STATUS_REG) & 3) {}
++			w[1] = *(vu32*)(0xB0000000 + REPLAY_ROM + (sSCReplayReads * 8) + 4);
++			while (IO_READ(PI_STATUS_REG) & 3) {}
++			osSetIntMask(mask);
++			sSCReplayReads++;
++		}
++		for (i = 0; i < 4; i++)
++		{
++			pads[i].errno = (i < 2) ? 0 : CONT_NO_RESPONSE_ERROR;
++			pads[i].button = (i < 2) ? (((w[i] & 0xFF) << 8) | ((w[i] >> 8) & 0xFF)) : 0;
++			pads[i].stick_y = (i < 2) ? (s8)(w[i] >> 24) : 0;
++			pads[i].stick_x = (i < 2) ? (s8)(w[i] >> 16) : 0;
++		}
++	}
++	return;
++#endif
++
++#ifndef PERF_SCRIPT_SEED
++#define PERF_SCRIPT_SEED 1 // MORE=-DPERF_SCRIPT_SEED=7: another run
++#endif
++#if PERF_SCRIPT == 20
++	// Four players pressing things at random, always the same ones: through menus, matches, results and back
++	{
++		static u32 seed = PERF_SCRIPT_SEED;
++		static OSContPad held[MAXCONTROLLERS];
++
++		for (i = 0; i < 4; i++)
++		{
++			if (((reads + (i * 5)) % 20) == 0)
++			{
++				seed = (seed * 1103515245) + 12345;
++				held[i].button = (((seed >> 16) & 7) < 3) ? A_BUTTON : (((seed >> 16) & 7) == 3) ? B_BUTTON : (((seed >> 16) & 7) == 4) ? Z_TRIG : 0;
++				held[i].stick_x = (s32)((seed >> 19) % 3) * 60 - 60;
++				held[i].stick_y = (s32)((seed >> 21) % 3) * 60 - 60;
++
++				if ((i == 0) && (((seed >> 24) & 7) == 0))
++				{
++					held[i].button = START_BUTTON;
++				}
++			}
++			pads[i] = held[i];
++			pads[i].errno = 0;
++
++			if ((reads < 60) || (((reads + (i * 5)) % 20) > 14))
++			{
++				pads[i].button = 0;
++			}
++		}
++	}
++	return;
++#endif
++
++	for (i = 0; i < ((PERF_SCRIPT == 10) ? 2 : 1); i++)
++	{
++		// Along a row and back in about 4 seconds, and to the other row after each time
++		s32 t = reads % 500;
++
++		pads[i].errno = 0;
++		pads[i].button = 0;
++		pads[i].stick_x = pads[i].stick_y = 0;
++
++		if (reads < 90)
++		{
++			continue;
++		}
++		if (reads < 127)
++		{
++			pads[i].stick_y = 60; // From where it starts up to the lower row
++		}
++		else if ((t < 20) && (reads >= 500))
++		{
++			pads[i].stick_y = ((reads / 500) & 1) ? 60 : -60;
++		}
++		else if (t < 490)
++		{
++			pads[i].stick_x = (((t / 120) & 1) ^ i) ? -30 : 30;
++		}
++	}
++	return;
++#endif
 +	for (i = 0; i < 3; i++)
 +	{
 +		if (i < 2)
@@ -2416,7 +3699,9 @@ index 000000000..57a3529d8
 +// Straight into a match, but for scripts 1 and 9
 +void sc19XXTestSetup(void)
 +{
-+#if (PERF_SCRIPT != 1) && (PERF_SCRIPT != 9)
++#if PERF_SCRIPT >= 10
++	gSCManagerSceneData.scene_curr = (PERF_SCRIPT == 10) ? nSCKindPlayersVS : (PERF_SCRIPT == 11) ? nSCKind1PGamePlayers : nSCKindPlayers1PTraining;
++#elif (PERF_SCRIPT != 1) && (PERF_SCRIPT != 9)
 +	SCBattleState *state = &gSCManagerTransferBattleState;
 +	s32 i;
 +
@@ -2575,10 +3860,10 @@ index 12b7b89a3..0b0ae86a7 100644
  	dSC1PTrainingModeTaskmanSetup.scene_setup.arena_size = (size_t) ((uintptr_t)&gSYFramebufferSets - (uintptr_t)&ovl7_BSS_END);
 diff --git a/src/sc/scbuffers.h b/src/sc/scbuffers.h
 new file mode 100644
-index 000000000..d21fe3ba7
+index 000000000..6e5a7d0e4
 --- /dev/null
 +++ b/src/sc/scbuffers.h
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,42 @@
 +#ifndef _SCBUFFERS_H_
 +#define _SCBUFFERS_H_
 +
@@ -2594,6 +3879,8 @@ index 000000000..d21fe3ba7
 + * Dream Land about 0.09 of a frame of graphics time and 0.06 of CPU time. Without the Pak nothing changes.
 + * Call it before syVideoInit. Here and not in sys/: the main program has no room left.
 + */
++extern sb32 gSYVideoIsBorderSkipped; // The black lines above and below aren't read: see sys/scheduler.c
++
 +static void scBuffersMove(SYVideoSetup *setup)
 +{
 +    s32 i;
@@ -2620,7 +3907,7 @@ index 000000000..d21fe3ba7
 +
 +#endif
 diff --git a/src/sc/sccommon/scautodemo.c b/src/sc/sccommon/scautodemo.c
-index cb8dcb67e..bac0021ba 100644
+index cb8dcb67e..0061b431b 100644
 --- a/src/sc/sccommon/scautodemo.c
 +++ b/src/sc/sccommon/scautodemo.c
 @@ -1,3 +1,12 @@
@@ -2664,7 +3951,7 @@ index cb8dcb67e..bac0021ba 100644
  // 0x8018E180
  SCAutoDemoProc dSCAutoDemoFuncList[/* */] =
  {
-@@ -55,11 +78,30 @@ SCAutoDemoProc dSCAutoDemoFuncList[/* */] =
+@@ -55,11 +78,34 @@ SCAutoDemoProc dSCAutoDemoFuncList[/* */] =
  
  	// Pre-focus
  	{
@@ -2680,7 +3967,11 @@ index cb8dcb67e..bac0021ba 100644
 +#ifdef PERF_METER
 +	// 20 s of plain four-fighter play, no close-ups
 +	{
++#ifdef PERF_QUICK // Only whether they load
++		PERF_QUICK,
++#else
 +		1200,
++#endif
 +		scAutoDemoPerfStart,
 +		NULL
 +	},
@@ -2695,7 +3986,7 @@ index cb8dcb67e..bac0021ba 100644
  	// Change to Player 1 focus
  	{
  		340,                            // Wait frames until focus changes 
-@@ -88,6 +130,7 @@ SCAutoDemoProc dSCAutoDemoFuncList[/* */] =
+@@ -88,6 +134,7 @@ SCAutoDemoProc dSCAutoDemoFuncList[/* */] =
  		NULL                            // Function to run when focusing
  	},
  
@@ -2703,7 +3994,7 @@ index cb8dcb67e..bac0021ba 100644
  	// End demo
  	{
  		1,                              // Wait frames until focus changes 
-@@ -132,16 +175,30 @@ SYTaskmanSetup dSCAutoDemoTaskmanSetup =
+@@ -132,16 +179,30 @@ SYTaskmanSetup dSCAutoDemoTaskmanSetup =
      {
          0,                          // ???
          scAutoDemoFuncUpdate,       // Update function
@@ -2734,7 +4025,7 @@ index cb8dcb67e..bac0021ba 100644
          2,                          // ???
          0xC000,                     // RDP Output Buffer Size
          scAutoDemoFuncLights,    	// Pre-render function
-@@ -380,11 +437,756 @@ void scAutoDemoSetMagnifyDisplayOn(void)
+@@ -380,11 +441,842 @@ void scAutoDemoSetMagnifyDisplayOn(void)
  	gIFCommonPlayerInterface.is_magnify_display = TRUE;
  }
  
@@ -2762,6 +4053,7 @@ index cb8dcb67e..bac0021ba 100644
 +extern s32 syUtilsRandSeed(void);
 +
 +SCPerfStage *sSCPerfCurrent;
++
 +u32 sSCPerfTicStart;
 +u32 sSCPerfUpdateStart;
 +u32 sSCPerfFrameStart;
@@ -2769,8 +4061,15 @@ index cb8dcb67e..bac0021ba 100644
 +
 +#ifdef PERF_PROFILE
 +// What the CPU is at, 4000 times a second: a count for every 32 bytes of code (one line of the instruction cache)
++#ifdef PERF_REMIX
++// (and Remix's own code and ours, at 0x80400000: the second half)
++#define sSCPerfPCs ((u16*)0x80740000)
++#define SCPERF_PCS (0x340000 / 32)
++#define SCPERF_PCS_GAP ((0x400000 - 0x1A0000) / 32)
++#else
 +#define sSCPerfPCs ((u32*)0x80740000)
 +#define SCPERF_PCS (0x1A0000 / 32)
++#endif
 +
 +extern OSThread *__osRunQueue;
 +
@@ -2796,6 +4095,20 @@ index cb8dcb67e..bac0021ba 100644
 +        thread = __osRunQueue;
 +        line = (thread->id == 1) ? 0 : (thread->context.pc - 0x80000000) / 32;
 +
++#ifdef PERF_REMIX
++        if (line >= (0x400000 / 32))
++        {
++            line -= SCPERF_PCS_GAP;
++        }
++        else if (line >= (0x1A0000 / 32))
++        {
++            line = SCPERF_PCS;
++        }
++        if ((line < SCPERF_PCS) && (sSCPerfPCs[line] == 0xFFFF))
++        {
++            line = SCPERF_PCS;
++        }
++#endif
 +        if (line < SCPERF_PCS)
 +        {
 +            sSCPerfPCs[line]++;
@@ -2817,7 +4130,7 @@ index cb8dcb67e..bac0021ba 100644
 +            sSCPerfStages[i].count = 0;
 +        }
 +#ifdef PERF_PROFILE
-+        bzero(sSCPerfPCs, SCPERF_PCS * sizeof(u32));
++        bzero(sSCPerfPCs, SCPERF_PCS * sizeof(*sSCPerfPCs));
 +#endif
 +        sSCPerfMagic = SCPERF_MAGIC;
 +    }
@@ -2834,7 +4147,11 @@ index cb8dcb67e..bac0021ba 100644
 +    sSCPerfFrameStart = sSCPerfFramePrev = dSYTaskmanFrameCount;
 +
 +#ifdef PERF_PROFILE
++#ifdef PERF_PROFILE_LAST // Only the last fight, as those before it can change it
++    sSCPerfIsSampling = (stage == (SCPERF_STAGES - 1));
++#else
 +    sSCPerfIsSampling = TRUE;
++#endif
 +    osCreateMesgQueue(&sSCPerfThreadQueue, &sSCPerfThreadMesg, 1);
 +    osCreateThread(&sSCPerfThread, 90, scAutoDemoPerfThreadMain, NULL, &sSCPerfThreadStack[ARRAY_COUNT(sSCPerfThreadStack)], 125);
 +    osStartThread(&sSCPerfThread);
@@ -2842,6 +4159,117 @@ index cb8dcb67e..bac0021ba 100644
 +}
 +
 +// Runs once an update: the times are those of the update before
++#if defined(PERF_FIGHTERS) && (PERF_FIGHTERS == 4)
++// Dream Land with one kind of Pokemon each time, a Poke Ball opening every four seconds, and an item every second
++#include <it/item.h>
++
++extern void itMBallOpenInitVars(GObj *item_gobj);
++extern void itMBallOpenAirSetStatus(GObj *item_gobj);
++
++static u8 dSCPerfMonsters[8] = { nITKindIwark, nITKindKabigon, nITKindLizardon, nITKindSpear, nITKindKamex, nITKindStarmie, nITKindDogas, nITKindPippi };
++static u8 dSCPerfItems[8] = { nITKindBox, nITKindBombHei, nITKindFFlower, nITKindLGun, nITKindStarRod, nITKindMSBomb, nITKindGShell, nITKindStar };
++
++void scAutoDemoPerfMakeItems(s32 fight, s32 count)
++{
++    Vec3f pos, vel;
++    GObj *item_gobj;
++    s32 player = (count / 240) % GMCOMMON_PLAYERS_MAX;
++    GObj *fighter_gobj = gSCManagerBattleState->players[player].fighter_gobj;
++
++    vel.x = vel.y = vel.z = 0.0F;
++
++    if (((count % 240) == 30) && (fighter_gobj != NULL))
++    {
++        pos = DObjGetStruct(fighter_gobj)->translate.vec.f;
++        pos.y += 400.0F;
++
++        // (what the ball lets out)
++        dITManagerForceMonsterKind = dSCPerfMonsters[fight] - nITKindMBallMonsterStart + 1;
++        item_gobj = itManagerMakeItemSetupCommon(NULL, nITKindMBall, &pos, &vel, ITEM_FLAG_PARENT_DEFAULT);
++
++        if (item_gobj != NULL)
++        {
++            ITStruct *ip = itGetStruct(item_gobj);
++
++            if (ip->arrow_gobj != NULL)
++            {
++                gcEjectGObj(ip->arrow_gobj);
++                ip->arrow_gobj = NULL;
++            }
++            ip->owner_gobj = fighter_gobj;
++            ip->player = player;
++            ip->team = ftGetStruct(fighter_gobj)->team;
++            itMBallOpenInitVars(item_gobj);
++            ip->is_attach_surface = FALSE; // It opens in the air
++            itMBallOpenAirSetStatus(item_gobj);
++        }
++    }
++    else if ((count % 60) == 0)
++    {
++        pos.x = (((count / 60) * 700) % 4200) - 2100.0F;
++        pos.y = 1800.0F;
++        pos.z = 0.0F;
++        itManagerMakeItemSetupCommon(NULL, dSCPerfItems[(count / 60) % 8], &pos, &vel, ITEM_FLAG_PARENT_DEFAULT);
++    }
++}
++#endif
++
++#ifdef PERF_HASH
++// Checksums of eight finished pictures of each fight, to see whether a change alters them on the N64 itself.
++// 0: the picture was skipped
++extern void *gSYSchedulerFinishedBuffer;
++extern u32 gSYSchedulerFinishedCount;
++
++#define sSCPerfHashes ((u32(*)[8])0x807F0000) // (this overlay's own memory is cleared for each fight)
++
++#ifdef PERF_HASH_KEEP
++u32 sSCPerfKept, sSCPerfKeptIDs[4];
++#endif
++
++void scAutoDemoPerfHash(s32 fight, s32 count)
++{
++    static u32 frames, ahead;
++    u32 now = dSYTaskmanFrameCount, start = osGetCount();
++
++    // In step: each update waits for the last picture, so that none is skipped and both ways draw the same ones
++    if (count == 0)
++    {
++        while ((osGetCount() - start) < 9000000)
++        {
++            continue;
++        }
++        ahead = *(vu32*)&gSYSchedulerFinishedCount - now;
++    }
++    while (((*(vu32*)&gSYSchedulerFinishedCount - now) != ahead) && ((osGetCount() - start) < 9000000))
++    {
++        continue;
++    }
++    if ((count % 150) == 149)
++    {
++        u32 hash = 0, *w, i;
++
++        if ((now != frames) && ((*(vu32*)&gSYSchedulerFinishedCount - now) == ahead))
++        {
++            w = (u32*)(((u32)gSYSchedulerFinishedBuffer & 0x1FFFFFFF) | 0xA0000000);
++
++            for (hash = 1, i = 0; i < (320 * 240) / 2; i++)
++            {
++                hash = (hash * 31) + w[i];
++            }
++#ifdef PERF_HASH_KEEP // (PERF_HASH_KEEP: fight * 8 + picture, a bit each: these are sent whole)
++            if ((PERF_HASH_KEEP >> ((fight * 8) + (count / 150))) & 1)
++            {
++                bcopy(w, (void*)(0xA0738000 + (sSCPerfKept * 0x28000)), 320 * 240 * 2);
++                sSCPerfKeptIDs[sSCPerfKept++] = ((fight + 1) * 10) + (count / 150) + 1;
++            }
++#endif
++        }
++        sSCPerfHashes[fight][count / 150] = hash;
++    }
++    frames = now;
++}
++#endif
++
 +void scAutoDemoPerfUpdate(void)
 +{
 +    SCPerfStage *p = sSCPerfCurrent;
@@ -2852,6 +4280,9 @@ index cb8dcb67e..bac0021ba 100644
 +    {
 +        return;
 +    }
++#if defined(PERF_FIGHTERS) && (PERF_FIGHTERS == 4)
++    scAutoDemoPerfMakeItems(p - sSCPerfStages, p->count);
++#endif
 +    {
 +        GObj *gobj;
 +        u32 print = sSCPerfPrints[p - sSCPerfStages];
@@ -2865,9 +4296,23 @@ index cb8dcb67e..bac0021ba 100644
 +            print = (print * 31) + *(u32*)&dobj->translate.vec.f.y;
 +            print = (print * 31) + fp->percent_damage;
 +            print = (print * 31) + fp->status_id;
++#ifdef BENCH_RAND_LOG
++            if ((p == sSCPerfStages) && (p->count < 1300))
++            {
++                u32 *log = (u32*)0x80780000 + (p->count * 16) + (fp->player * 4);
++
++                log[0] = *(u32*)&dobj->translate.vec.f.x;
++                log[1] = *(u32*)&dobj->translate.vec.f.y;
++                log[2] = (fp->percent_damage << 16) | fp->status_id;
++                log[3] = syUtilsRandSeed();
++            }
++#endif
 +        }
 +        sSCPerfPrints[p - sSCPerfStages] = (print * 31) + syUtilsRandSeed();
 +    }
++#ifdef PERF_HASH
++    scAutoDemoPerfHash(p - sSCPerfStages, p->count);
++#endif
 +    sSCPerfDPC[p - sSCPerfStages][0] += IO_READ(DPC_CLOCK_REG) >> 6;
 +    sSCPerfDPC[p - sSCPerfStages][1] += IO_READ(DPC_PIPEBUSY_REG) >> 6;
 +    sSCPerfDPC[p - sSCPerfStages][2] += IO_READ(DPC_TMEM_REG) >> 6;
@@ -2951,76 +4396,10 @@ index cb8dcb67e..bac0021ba 100644
 +
 +// ---- The EverDrive X7's USB: sends the results to the PC, and takes its request to go back to the menu ----
 +// (The registers are those of Krikzz's ed64-x-pub. On anything else, Ares included, none of this runs.)
-+#define SCPERF_ED_USB_CFG 0x1F800004
-+#define SCPERF_ED_VERSION 0x1F800014
-+#define SCPERF_ED_USB_DAT 0x1F800400
-+#define SCPERF_ED_SYS_CFG 0x1F808000 // Bit 0: the cart's own boot ROM in the game's place
-+#define SCPERF_ED_KEY     0x1F808004
-+#define SCPERF_USB_SIZE 512
++#include <sc/scusb.h>
 +
-+extern void __osPiGetAccess(void);
-+extern void __osPiRelAccess(void);
-+extern u32 __osDisableInt(void);
-+
-+s32 sSCPerfIsUSB;
-+s32 sSCPerfUSBWait;
-+u64 sSCPerfUSBBuffer[SCPERF_USB_SIZE / sizeof(u64)];
 +char sSCPerfText[2048];
 +s32 sSCPerfTextLength;
-+
-+// The PI manager holds this lock during a DMA, so the game's own loading is never disturbed
-+u32 scAutoDemoPerfReadCart(u32 addr)
-+{
-+    u32 value;
-+
-+    __osPiGetAccess();
-+    while (IO_READ(PI_STATUS_REG) & (PI_STATUS_DMA_BUSY | PI_STATUS_IO_BUSY)) continue;
-+    value = IO_READ(addr);
-+    __osPiRelAccess();
-+
-+    return value;
-+}
-+
-+void scAutoDemoPerfWriteCart(u32 addr, u32 value)
-+{
-+    __osPiGetAccess();
-+    while (IO_READ(PI_STATUS_REG) & (PI_STATUS_DMA_BUSY | PI_STATUS_IO_BUSY)) continue;
-+    IO_WRITE(addr, value);
-+    while (IO_READ(PI_STATUS_REG) & PI_STATUS_IO_BUSY) continue;
-+    __osPiRelAccess();
-+}
-+
-+void scAutoDemoPerfInitUSB(void)
-+{
-+    u32 version;
-+
-+    scAutoDemoPerfWriteCart(SCPERF_ED_KEY, 0xAA55);
-+    version = scAutoDemoPerfReadCart(SCPERF_ED_VERSION);
-+    sSCPerfIsUSB = FALSE;
-+
-+    if ((version == 0xED640013) || (version == 0xED640008))
-+    {
-+        scAutoDemoPerfWriteCart(SCPERF_ED_SYS_CFG, 0);
-+        scAutoDemoPerfWriteCart(SCPERF_ED_USB_CFG, 0xC400);
-+        sSCPerfIsUSB = (scAutoDemoPerfReadCart(SCPERF_ED_USB_CFG) & 0x1000) ? TRUE : FALSE;
-+    }
-+}
-+
-+// FALSE if the PC took nothing for 100 ms
-+sb32 scAutoDemoPerfWaitUSB(void)
-+{
-+    u32 start = osGetCount();
-+
-+    while (scAutoDemoPerfReadCart(SCPERF_ED_USB_CFG) & 0x200)
-+    {
-+        if ((osGetCount() - start) > 4687500)
-+        {
-+            scAutoDemoPerfWriteCart(SCPERF_ED_USB_CFG, 0xC400);
-+            return FALSE;
-+        }
-+    }
-+    return TRUE;
-+}
 +
 +void scAutoDemoPerfPutString(char *s)
 +{
@@ -3061,7 +4440,11 @@ index cb8dcb67e..bac0021ba 100644
 +        if (sSCPerfPCs[i] != 0)
 +        {
 +            scAutoDemoPerfPutString("\nPC");
++#ifdef PERF_REMIX
++            scAutoDemoPerfPutNumber((i >= (0x1A0000 / 32)) ? i + SCPERF_PCS_GAP : i);
++#else
 +            scAutoDemoPerfPutNumber(i);
++#endif
 +            scAutoDemoPerfPutNumber(sSCPerfPCs[i]);
 +        }
 +        if ((sSCPerfTextLength > 1900) || (i == SCPERF_PCS - 1))
@@ -3106,11 +4489,41 @@ index cb8dcb67e..bac0021ba 100644
 +        scAutoDemoPerfPutNumber(i + 1);
 +        scAutoDemoPerfPutNumber(sSCPerfPrints[i] >> 16);
 +        scAutoDemoPerfPutNumber(sSCPerfPrints[i] & 0xFFFF);
++#ifdef PERF_HASH
++        {
++            s32 k;
++
++            scAutoDemoPerfPutString("\nPIX");
++            for (k = 0; k < 8; k++)
++            {
++                scAutoDemoPerfPutNumber(sSCPerfHashes[i][k] >> 16);
++            }
++        }
++#endif
 +        scAutoDemoPerfPutString("\nDPC");
 +        scAutoDemoPerfPutNumber(i + 1);
 +        scAutoDemoPerfPutNumber(sSCPerfDPC[i][0]);
 +        scAutoDemoPerfPutNumber(sSCPerfDPC[i][1]);
 +        scAutoDemoPerfPutNumber(sSCPerfDPC[i][2]);
++        scAutoDemoPerfPutString("\n");
++    }
++    // What the TV gets: the video chip's settings, and how bright the picture it is showing is (0 is black)
++    {
++        u16 *fb = (u16*)(0xA0000000 | (IO_READ(VI_ORIGIN_REG) & 0xFFFFFF));
++        u32 light = 0;
++
++        for (i = 0; i < 320 * 200; i += 7)
++        {
++            light += (fb[i] >> 11) + ((fb[i] >> 6) & 31) + ((fb[i] >> 1) & 31);
++        }
++        scAutoDemoPerfPutString("VI");
++
++        for (i = 0; i < 14; i++)
++        {
++            scAutoDemoPerfPutNumber(IO_READ(VI_BASE_REG + (i * 4)));
++        }
++        scAutoDemoPerfPutNumber(osTvType);
++        scAutoDemoPerfPutNumber(light / ((320 * 200) / 7));
 +        scAutoDemoPerfPutString("\n");
 +    }
 +    scAutoDemoPerfPutString("SSBPERF END");
@@ -3152,119 +4565,39 @@ index cb8dcb67e..bac0021ba 100644
 +    }
 +}
 +
-+// Sets the registers the boot code expects at power on, and jumps to it. As machine code: IDO has no inline assembly.
-+u32 dSCPerfBootCode[/* */] =
++#ifdef PERF_HASH_KEEP
++void scAutoDemoPerfSendPictures(void)
 +{
-+    0x00009825, // move $s3, $zero       ROM type
-+    0x0080A025, // move $s4, $a0         TV type
-+    0x0000A825, // move $s5, $zero       power on, not a reset
-+    0x00A0B025, // move $s6, $a1         the boot code's number
-+    0x0000B825, // move $s7, $zero
-+    0x3C0BA400, // lui  $t3, 0xA400
-+    0x356B0040, // ori  $t3, $t3, 0x40
-+    0x3C1FA400, // lui  $ra, 0xA400
-+    0x37FF1550, // ori  $ra, $ra, 0x1550
-+    0x3C1DA400, // lui  $sp, 0xA400
-+    0x01600008, // jr   $t3
-+    0x37BD1FF0  // ori  $sp, $sp, 0x1FF0
-+};
++    u32 k, y, x;
 +
-+// These steps work on the console: everything stopped, the
-+// cart's boot ROM switched in, and its boot code started as at power on
-+void scAutoDemoPerfGotoMenu(void)
-+{
-+    void (*boot)(u32, u32) = (void (*)(u32, u32)) K0_TO_K1(dSCPerfBootCode);
-+    u32 seed = 0x3F;
-+    u32 start;
-+    u32 i;
-+
-+    __osDisableInt();
-+
-+    // The frame being drawn gets 100 ms to finish
-+    start = osGetCount();
-+    while (!(IO_READ(SP_STATUS_REG) & SP_STATUS_HALT) || (IO_READ(DPC_STATUS_REG) & (DPC_STATUS_DMA_BUSY | DPC_STATUS_CMD_BUSY | DPC_STATUS_PIPE_BUSY)))
++    for (k = 0; k < sSCPerfKept; k++)
 +    {
-+        if ((osGetCount() - start) > 4687500)
++        for (y = 0; y < 240; y++)
 +        {
-+            break;
++            u16 *p = (u16*)(0xA0738000 + (k * 0x28000)) + (y * 320);
++
++            sSCPerfTextLength = 8;
++            scAutoDemoPerfPutString("\nIMG");
++            scAutoDemoPerfPutNumber(sSCPerfKeptIDs[k]);
++            scAutoDemoPerfPutNumber(y);
++            scAutoDemoPerfPutString(" ");
++
++            for (x = 0; x < 320; x++, p++)
++            {
++                s32 i;
++
++                for (i = 12; i >= 0; i -= 4)
++                {
++                    sSCPerfText[sSCPerfTextLength++] = "0123456789ABCDEF"[(*p >> i) & 15];
++                }
++            }
++            scAutoDemoPerfPutString("\n");
++            scAutoDemoPerfSendText();
 +        }
 +    }
-+    IO_WRITE(AI_CONTROL_REG, 0);
-+    IO_WRITE(VI_CONTROL_REG, 0);
-+    IO_WRITE(SP_STATUS_REG, SP_SET_HALT);
-+    while (IO_READ(SP_DMA_BUSY_REG) & 1) continue;
-+    while (IO_READ(SI_STATUS_REG) & (SI_STATUS_DMA_BUSY | SI_STATUS_RD_BUSY)) continue;
-+    while (IO_READ(PI_STATUS_REG) & (PI_STATUS_DMA_BUSY | PI_STATUS_IO_BUSY)) continue;
-+    IO_WRITE(MI_INTR_MASK_REG, 0x555);
-+    IO_WRITE(SP_STATUS_REG, SP_CLR_INTR);
-+    IO_WRITE(VI_CURRENT_REG, 0);
-+    IO_WRITE(AI_STATUS_REG, 0);
-+    IO_WRITE(SI_STATUS_REG, 0);
-+    IO_WRITE(PI_STATUS_REG, PI_STATUS_CLR_INTR);
-+
-+#ifdef PERF_TEST_REBOOT
-+    seed = 0x78; // Boots this ROM again instead, to try the rest of it in Ares
-+#else
-+    IO_WRITE(SCPERF_ED_KEY, 0xAA55);
-+    while (IO_READ(PI_STATUS_REG) & PI_STATUS_IO_BUSY) continue;
-+    IO_WRITE(SCPERF_ED_SYS_CFG, 1);
-+    while (IO_READ(PI_STATUS_REG) & PI_STATUS_IO_BUSY) continue;
++    sSCPerfKept = 0;
++}
 +#endif
-+    IO_WRITE(PI_BSD_DOM1_LAT_REG, 0x40);
-+    IO_WRITE(PI_BSD_DOM1_PWD_REG, 0x12);
-+    IO_WRITE(PI_BSD_DOM1_PGS_REG, 0x07);
-+    IO_WRITE(PI_BSD_DOM1_RLS_REG, 0x03);
-+
-+    osWritebackDCacheAll();
-+    osInvalICache((void*)K0BASE, 0x4000);
-+
-+    for (i = 0; i < 0x1000; i += 4)
-+    {
-+        while (IO_READ(PI_STATUS_REG) & PI_STATUS_IO_BUSY) continue;
-+        IO_WRITE(SP_DMEM_START + i, IO_READ(PI_DOM1_ADDR2 + i));
-+    }
-+    // The TV type and memory size at 0x300 and 0x318 are still those of the real start
-+    IO_WRITE(0x304, 0);
-+    IO_WRITE(0x308, 0xB0000000);
-+    IO_WRITE(0x30C, 0);
-+    IO_WRITE(0x314, 0);
-+
-+    boot(IO_READ(0x300), seed);
-+}
-+
-+// Half a second between looks. The PC asks in pieces of 16 bytes
-+void scAutoDemoPerfListenUSB(void)
-+{
-+    static char request[] = "M2N64 GOTO MENU!";
-+    s32 n, i;
-+    u32 got[4];
-+
-+    if ((sSCPerfIsUSB == FALSE) || (--sSCPerfUSBWait > 0))
-+    {
-+        return;
-+    }
-+    sSCPerfUSBWait = 30;
-+
-+    for (n = 0; (n < 32) && ((scAutoDemoPerfReadCart(SCPERF_ED_USB_CFG) & 0x1400) == 0x1000); n++)
-+    {
-+        scAutoDemoPerfWriteCart(SCPERF_ED_USB_CFG, 0xC600 | (SCPERF_USB_SIZE - 16));
-+
-+        if (scAutoDemoPerfWaitUSB() == FALSE)
-+        {
-+            return;
-+        }
-+        for (i = 0; i < 4; i++)
-+        {
-+            got[i] = scAutoDemoPerfReadCart(SCPERF_ED_USB_DAT + SCPERF_USB_SIZE - 16 + (i * 4));
-+        }
-+        for (i = 0; (i < 16) && (((char*)got)[i] == request[i]); i++) continue;
-+
-+        if (i == 16)
-+        {
-+            scAutoDemoPerfGotoMenu();
-+        }
-+    }
-+}
 +
 +// Stops measuring and shows the results of every stage so far
 +void scAutoDemoPerfShow(void)
@@ -3284,6 +4617,9 @@ index cb8dcb67e..bac0021ba 100644
 +#endif
 +    if (sSCPerfIsUSB != FALSE)
 +    {
++#ifdef PERF_HASH_KEEP
++        scAutoDemoPerfSendPictures();
++#endif
 +        scAutoDemoPerfSendResults();
 +    }
 +    gcMakeCameraGObj(~0x1, gcDefaultFuncRun, nGCCommonLinkIDCamera, GOBJ_PRIORITY_DEFAULT, scAutoDemoPerfProcDisplay, 0, 0, 0, FALSE, nGCProcessKindThread, NULL, 0, FALSE);
@@ -3352,6 +4688,7 @@ index cb8dcb67e..bac0021ba 100644
 +#if PERF_ABLATE > 20
 +// PERF_ABLATE 21-28 (stage + 20), rows: 1 everything, 2-5 without stage layer 0, 1, 2, 3, 6 no background,
 +// 7 everything goes through the RSP but lands on one pixel, 8 stage and background only
++// PERF_ABLATE 31-38 (stage + 30), rows: 1-6 as in the first list, 7 RSP only, 8 no stage and no background
 +void scAutoDemoPerfHideLayer(s32 dl_link, sb32 is_hide)
 +{
 +    GObj *gobj;
@@ -3394,9 +4731,42 @@ index cb8dcb67e..bac0021ba 100644
 +}
 +#endif
 +
++#if PERF_ABLATE > 50
++// PERF_ABLATE 51-58 (stage + 50): the whole picture, with what the video chip does to it changed. It reads the
++// picture from the same memory, and with its dither filter on always the lines above and below as well.
++// Rows: 1 as it is, 2 no dither filter (extra lines only where edges need them), 3 no divot filter either,
++// 4 no smoothing at all, 5 nothing shown: the most there is to gain, 6 as 1, 7 as 2, 8 as 5
++void scAutoDemoPerfSetVideo(void)
++{
++    static u32 flags[] =
++    {
++        SYVIDEO_FLAG_NONE,
++        SYVIDEO_FLAG_NODITHERFILTER,
++        SYVIDEO_FLAG_NODITHERFILTER | SYVIDEO_FLAG_NODIVOT,
++        SYVIDEO_FLAG_NODITHERFILTER | SYVIDEO_FLAG_NODIVOT | SYVIDEO_FLAG_NOANTIALIAS,
++        SYVIDEO_FLAG_BLACKOUT,
++        SYVIDEO_FLAG_NONE,
++        SYVIDEO_FLAG_NODITHERFILTER,
++        SYVIDEO_FLAG_BLACKOUT
++    };
++#if PERF_ABLATE > 60
++    // PERF_ABLATE 61-68 (stage + 60): the lines of the black border not read by the video chip, every other time
++    extern sb32 gSYSchedulerIsBorderSkipped;
++
++    gSYSchedulerIsBorderSkipped = sSCPerfAblateMode & 1;
++    syVideoSetFlags(SYVIDEO_FLAG_NONE);
++#else
++    syVideoSetFlags(flags[sSCPerfAblateMode]);
++#endif
++}
++#endif
++
 +void scAutoDemoPerfHide(sb32 is_hide)
 +{
-+#if PERF_ABLATE > 20
++#if PERF_ABLATE > 50
++    return;
++#endif
++#if (PERF_ABLATE > 20) && (PERF_ABLATE < 30)
 +    scAutoDemoPerfHideLayers(is_hide);
 +    return;
 +#endif
@@ -3421,6 +4791,13 @@ index cb8dcb67e..bac0021ba 100644
 +        scAutoDemoPerfHideLink(nGCCommonLinkIDEffect, is_hide);
 +        scAutoDemoPerfHideLink(nGCCommonLinkIDSpecialEffect, is_hide);
 +        break;
++#if PERF_ABLATE > 30
++    case 7:
++        scAutoDemoPerfHideLink(nGCCommonLinkIDWallpaper, is_hide);
++        scAutoDemoPerfHideLink(nGCCommonLinkIDGround, is_hide);
++        scAutoDemoPerfHideLink(nGCCommonLinkIDGroundDisplay, is_hide);
++        break;
++#endif
 +    }
 +}
 +
@@ -3440,7 +4817,7 @@ index cb8dcb67e..bac0021ba 100644
 +    scAutoDemoPerfHide(FALSE);
 +
 +#if PERF_ABLATE > 20
-+    if (sSCPerfAblateMode == 6)
++    if ((sSCPerfAblateMode == 6) && (PERF_ABLATE < 50))
 +    {
 +        for (i = 0; i < 4; i++)
 +        {
@@ -3492,17 +4869,24 @@ index cb8dcb67e..bac0021ba 100644
      gSCManagerSceneData.scene_curr = nSCKindStartup;
  #else
      gSCManagerSceneData.scene_curr = nSCKindOpeningRoom;
-@@ -424,6 +1226,9 @@ void scAutoDemoFuncRun(GObj *gobj)
+@@ -424,6 +1316,16 @@ void scAutoDemoFuncRun(GObj *gobj)
  {
  	scAutoDemoDetectExit();
  	scAutoDemoUpdateFocus();
 +#ifdef PERF_METER
 +	scAutoDemoPerfListenUSB();
 +#endif
++#ifdef BENCH_WATCH
++	{
++		extern void benchWatch(void);
++
++		benchWatch();
++	}
++#endif
  }
  
  // 0x8018D704
-@@ -434,6 +1239,9 @@ GObj* scAutoDemoMakeFocusInterface(void)
+@@ -434,6 +1336,9 @@ GObj* scAutoDemoMakeFocusInterface(void)
  	sSCAutoDemoFunc = dSCAutoDemoFuncList;
  	sSCAutoDemoFocusChangeWait = 0;
  
@@ -3512,11 +4896,11 @@ index cb8dcb67e..bac0021ba 100644
  	scAutoDemoUpdateFocus();
  
  	return interface_gobj;
-@@ -542,6 +1350,16 @@ s32 scAutoDemoGetPlayerDamage(s32 player)
+@@ -542,6 +1447,24 @@ s32 scAutoDemoGetPlayerDamage(s32 player)
  	else return syUtilsRandIntRange(60) + 40;
  }
  
-+#if defined(PERF_FIGHTERS) && (PERF_FIGHTERS == 3)
++#if defined(PERF_FIGHTERS) && (PERF_FIGHTERS == 3) && !defined(PERF_ABLATE)
 +// The slowest fighters (four of each) on the slowest stages: place in dSCAutoDemoGroundOrder, fighter
 +static u8 dSCPerfWorst[8][2] =
 +{
@@ -3526,19 +4910,37 @@ index cb8dcb67e..bac0021ba 100644
 +};
 +#endif
 +
++#ifdef PERF_SAME
++// Dream Land, four of each of these eight fighters (MORE='-DPERF_SAME=2,5,...': Remix's have numbers from 0x1D on)
++#ifdef PERF_MIX // (instead: the four of each of the eight fights, 32 numbers; PERF_SAME=0 has to be there too)
++static u8 dSCPerfMix[8][4] = { PERF_MIX };
++#endif
++static u8 dSCPerfSame[8] = { PERF_SAME };
++#endif
++
  // 0x8018D990
  void scAutoDemoInitDemo(void)
  {
-@@ -551,7 +1369,24 @@ void scAutoDemoInitDemo(void)
+@@ -551,7 +1474,34 @@ void scAutoDemoInitDemo(void)
  	gSCManagerBattleState = &sSCAutoDemoBattleState;
  
  	gSCManagerBattleState->game_type = nSCBattleGameTypeDemo;
++#ifdef PERF_FIRST // Start at another fight (from 0)
++	if (gSCManagerSceneData.demo_gkind_order == 0)
++	{
++		gSCManagerSceneData.demo_gkind_order = PERF_FIRST;
++	}
++#endif
 +#ifdef PERF_ABLATE
 +	gSCManagerBattleState->gkind = dSCAutoDemoGroundOrder[(PERF_ABLATE - 1) % 10];
 +	sSCPerfAblateMode = gSCManagerSceneData.demo_gkind_order;
 +#if (PERF_ABLATE > 10) && (PERF_ABLATE < 20)
 +	sSCPerfAblateMode = ((sSCPerfAblateMode == 4) || (sSCPerfAblateMode == 5)) ? 6 : 0;
 +#endif
++	syUtilsSetRandomSeed(1);
++#elif defined(PERF_SAME)
++	gSCManagerBattleState->gkind = dSCAutoDemoGroundOrder[0];
++	gSCManagerBattleState->item_appearance_rate = nSCBattleItemSwitchNone; // As in tournaments
 +	syUtilsSetRandomSeed(1);
 +#elif defined(PERF_FIGHTERS)
 +	// Dream Land every time, with four of one fighter: 1 = Mario to Captain Falcon, 2 = Luigi to Ness
@@ -3554,13 +4956,28 @@ index cb8dcb67e..bac0021ba 100644
  
  	gSCManagerSceneData.demo_gkind_order++;
  
-@@ -564,7 +1399,16 @@ void scAutoDemoInitDemo(void)
+@@ -563,8 +1513,31 @@ void scAutoDemoInitDemo(void)
+ 
  	for (i = 0; i < ARRAY_COUNT(gSCManagerBattleState->players); i++)
  	{
++#ifdef PERF_IDLE // (four people who touch nothing)
++		gSCManagerBattleState->players[i].pkind = nFTPlayerKindMan;
++#else
  		gSCManagerBattleState->players[i].pkind = nFTPlayerKindCom;
-+#ifdef PERF_FIGHTERS
++#endif
++#if defined(PERF_ABLATE) && defined(PERF_FIGHTERS)
++		gSCManagerBattleState->players[i].fkind = PERF_FIGHTERS; // The number of the fighter
++#elif defined(PERF_SAME)
++#ifdef PERF_MIX
++		gSCManagerBattleState->players[i].fkind = dSCPerfMix[(gSCManagerSceneData.demo_gkind_order + SCPERF_STAGES - 1) % SCPERF_STAGES][i];
++#else
++		gSCManagerBattleState->players[i].fkind = dSCPerfSame[(gSCManagerSceneData.demo_gkind_order + SCPERF_STAGES - 1) % SCPERF_STAGES];
++#endif
++#elif defined(PERF_FIGHTERS)
 +		// (demo_gkind_order is already on the next slot)
-+#if PERF_FIGHTERS == 3
++#if PERF_FIGHTERS == 4
++		gSCManagerBattleState->players[i].fkind = scAutoDemoGetFighterKind(i);
++#elif PERF_FIGHTERS == 3
 +		gSCManagerBattleState->players[i].fkind = dSCPerfWorst[(gSCManagerSceneData.demo_gkind_order + SCPERF_STAGES - 1) % SCPERF_STAGES][1];
 +#else
 +		gSCManagerBattleState->players[i].fkind = ((gSCManagerSceneData.demo_gkind_order + SCPERF_STAGES - 1) % SCPERF_STAGES) + ((PERF_FIGHTERS - 1) * 4);
@@ -3571,7 +4988,32 @@ index cb8dcb67e..bac0021ba 100644
  		gSCManagerBattleState->players[i].level = 9;
  
  		gSCManagerBattleState->players[i].stock_damage_all = scAutoDemoGetPlayerDamage(i);
-@@ -711,7 +1555,13 @@ void scAutoDemoFuncLights(Gfx **dls)
+@@ -605,7 +1578,13 @@ void scAutoDemoInitSObjs(void)
+ 
+ 	for (player = 0; player < ARRAY_COUNT(gSCManagerSceneData.demo_fkind); player++)
+ 	{
+-		SObj *sobj = lbCommonMakeSObjForGObj(interface_gobj, lbRelocGetFileData(Sprite*, file, dSCAutoDemoFighterNameSpriteOffsets[gSCManagerBattleState->players[player].fkind]));
++		SObj *sobj = lbCommonMakeSObjForGObj(interface_gobj, lbRelocGetFileData(Sprite*, file, dSCAutoDemoFighterNameSpriteOffsets[
++#ifdef PERF_SAME
++			0 // (hidden anyway, and Remix's fighters have none)
++#else
++			gSCManagerBattleState->players[player].fkind
++#endif
++		]));
+ 
+ 		sobj->sprite.red   = 0xFF;
+ 		sobj->sprite.green = 0xFF;
+@@ -626,6 +1605,9 @@ void scAutoDemoFuncStart(void)
+ 	s32 player;
+ 
+ 	scAutoDemoInitDemo();
++#if defined(PERF_ABLATE) && (PERF_ABLATE > 50)
++	scAutoDemoPerfSetVideo();
++#endif
+ 	scAutoDemoSetupFiles();
+ 	gcMakeDefaultCameraGObj(nGCCommonLinkIDCamera, GOBJ_PRIORITY_DEFAULT, 100, COBJ_FLAG_ZBUFFER, GPACK_RGBA8888(0x00, 0x00, 0x00, 0xFF));
+ 	efParticleInitAll();
+@@ -711,7 +1693,14 @@ void scAutoDemoFuncLights(Gfx **dls)
  void scAutoDemoStartScene(void)
  {
  	dSCAutoDemoVideoSetup.zbuffer = SYVIDEO_ZBUFFER_START(320, 240, 0, 10, u16);
@@ -3581,12 +5023,13 @@ index cb8dcb67e..bac0021ba 100644
  
 +#ifdef PERF_OPT
 +	scBuffersMove(&dSCAutoDemoVideoSetup);
++	gSYVideoIsBorderSkipped = TRUE;
 +#endif
  	syVideoInit(&dSCAutoDemoVideoSetup);
  
  	dSCAutoDemoTaskmanSetup.scene_setup.arena_size = (size_t) ((uintptr_t)&gSYFramebufferSets - (uintptr_t)&ovl64_BSS_END);
 diff --git a/src/sc/sccommon/scvsbattle.c b/src/sc/sccommon/scvsbattle.c
-index 8dd6b4c1e..6bc29384f 100644
+index 8dd6b4c1e..1542ea95c 100644
 --- a/src/sc/sccommon/scvsbattle.c
 +++ b/src/sc/sccommon/scvsbattle.c
 @@ -3,7 +3,14 @@
@@ -3789,17 +5232,18 @@ index 8dd6b4c1e..6bc29384f 100644
  	ifCommonPlayerTagMakeInterface();
  	ifCommonPlayerDamageSetDigitPositions();
  	ifCommonPlayerDamageInitInterface();
-@@ -521,6 +641,9 @@ void scVSBattleStartScene(void)
+@@ -521,6 +641,10 @@ void scVSBattleStartScene(void)
  		gSCManagerBattleState->gkind = nGRKindCastle;
  	}
  	dSCVSBattleVideoSetup.zbuffer = SYVIDEO_ZBUFFER_START(320, 240, 0, 10, u16);
 +#ifdef PERF_OPT
 +	scBuffersMove(&dSCVSBattleVideoSetup);
++	gSYVideoIsBorderSkipped = TRUE;
 +#endif
  	syVideoInit(&dSCVSBattleVideoSetup);
  
  	dSCVSBattleTaskmanSetup.scene_setup.arena_size = (size_t) ((uintptr_t)&gSYFramebufferSets - (uintptr_t)&ovl4_BSS_END);
-@@ -558,4 +681,20 @@ void scVSBattleStartScene(void)
+@@ -558,4 +682,20 @@ void scVSBattleStartScene(void)
  	}
  	gSCManagerSceneData.scene_prev = gSCManagerSceneData.scene_curr;
  	gSCManagerSceneData.scene_curr = nSCKindVSResults;
@@ -3821,7 +5265,7 @@ index 8dd6b4c1e..6bc29384f 100644
 +#endif
  }
 diff --git a/src/sc/scmanager.c b/src/sc/scmanager.c
-index a3b0d7a2b..80f0b7ec3 100644
+index a3b0d7a2b..5ac41db89 100644
 --- a/src/sc/scmanager.c
 +++ b/src/sc/scmanager.c
 @@ -11,6 +11,7 @@
@@ -3905,9 +5349,9 @@ index a3b0d7a2b..80f0b7ec3 100644
 +	gSCManagerTransferBattleState.stocks = 3;
 +	gSCManagerTransferBattleState.is_team_attack = TRUE;
 +	gSCManagerTransferBattleState.item_appearance_rate = nSCBattleItemSwitchNone;
++#endif
 +#ifdef PERF_SCRIPT
 +	sc19XXTestSetup();
-+#endif
 +#endif
  
  	framebuffer = (u16*) gSYFramebufferSets;
@@ -3916,7 +5360,7 @@ index a3b0d7a2b..80f0b7ec3 100644
  	{
  		*framebuffer++ = GPACK_RGBA5551(0x00, 0x00, 0x00, 0x01);
  	}
-+#ifndef PERF_METER // The benchmark needs none, and the N64 it runs on may have none
++#if !defined(PERF_METER) && !defined(PERF_SCRIPT) // The tests need none, and the N64 it runs on may have none
  	if (gSYControllerConnectedNum == 0)
  	{
  		gSCManagerSceneData.scene_curr = nSCKindNoController;
@@ -3925,8 +5369,221 @@ index a3b0d7a2b..80f0b7ec3 100644
  	while (TRUE)
  	{
  		switch (gSCManagerSceneData.scene_curr)
+diff --git a/src/sc/scusb.h b/src/sc/scusb.h
+new file mode 100644
+index 000000000..34a211783
+--- /dev/null
++++ b/src/sc/scusb.h
+@@ -0,0 +1,193 @@
++#ifndef _SCUSB_H_
++#define _SCUSB_H_
++
++/*
++ * The EverDrive X7's USB port, for the tests: its registers, and the PC's request to go back to the menu.
++ * Here and not in a .c file of its own: each overlay that uses it needs its own copy.
++ */
++#include <PR/os.h>
++#include <PR/rcp.h>
++
++#define SCPERF_ED_USB_CFG 0x1F800004
++#define SCPERF_ED_VERSION 0x1F800014
++#define SCPERF_ED_USB_DAT 0x1F800400
++#define SCPERF_ED_SYS_CFG 0x1F808000 // Bit 0: the cart's own boot ROM in the game's place
++#define SCPERF_ED_KEY     0x1F808004
++#define SCPERF_USB_SIZE 512
++
++extern void __osPiGetAccess(void);
++extern void __osPiRelAccess(void);
++extern u32 __osDisableInt(void);
++
++s32 sSCPerfIsUSB;
++s32 sSCPerfUSBWait;
++u64 sSCPerfUSBBuffer[SCPERF_USB_SIZE / sizeof(u64)];
++// The PI manager holds this lock during a DMA, so the game's own loading is never disturbed
++u32 scAutoDemoPerfReadCart(u32 addr)
++{
++    u32 value;
++
++    __osPiGetAccess();
++    while (IO_READ(PI_STATUS_REG) & (PI_STATUS_DMA_BUSY | PI_STATUS_IO_BUSY)) continue;
++    value = IO_READ(addr);
++    __osPiRelAccess();
++
++    return value;
++}
++
++void scAutoDemoPerfWriteCart(u32 addr, u32 value)
++{
++    __osPiGetAccess();
++    while (IO_READ(PI_STATUS_REG) & (PI_STATUS_DMA_BUSY | PI_STATUS_IO_BUSY)) continue;
++    IO_WRITE(addr, value);
++    while (IO_READ(PI_STATUS_REG) & PI_STATUS_IO_BUSY) continue;
++    __osPiRelAccess();
++}
++
++void scAutoDemoPerfInitUSB(void)
++{
++    u32 version;
++
++    scAutoDemoPerfWriteCart(SCPERF_ED_KEY, 0xAA55);
++    version = scAutoDemoPerfReadCart(SCPERF_ED_VERSION);
++    sSCPerfIsUSB = FALSE;
++
++    if ((version == 0xED640013) || (version == 0xED640008))
++    {
++        scAutoDemoPerfWriteCart(SCPERF_ED_SYS_CFG, 0);
++        scAutoDemoPerfWriteCart(SCPERF_ED_USB_CFG, 0xC400);
++        sSCPerfIsUSB = (scAutoDemoPerfReadCart(SCPERF_ED_USB_CFG) & 0x1000) ? TRUE : FALSE;
++    }
++}
++
++// FALSE if the PC took nothing for 100 ms
++sb32 scAutoDemoPerfWaitUSB(void)
++{
++    u32 start = osGetCount();
++
++    while (scAutoDemoPerfReadCart(SCPERF_ED_USB_CFG) & 0x200)
++    {
++        if ((osGetCount() - start) > 4687500)
++        {
++            scAutoDemoPerfWriteCart(SCPERF_ED_USB_CFG, 0xC400);
++            return FALSE;
++        }
++    }
++    return TRUE;
++}
++
++// Sets the registers the boot code expects at power on, and jumps to it. As machine code: IDO has no inline assembly.
++u32 dSCPerfBootCode[/* */] =
++{
++    0x00009825, // move $s3, $zero       ROM type
++    0x0080A025, // move $s4, $a0         TV type
++    0x0000A825, // move $s5, $zero       power on, not a reset
++    0x00A0B025, // move $s6, $a1         the boot code's number
++    0x0000B825, // move $s7, $zero
++    0x3C0BA400, // lui  $t3, 0xA400
++    0x356B0040, // ori  $t3, $t3, 0x40
++    0x3C1FA400, // lui  $ra, 0xA400
++    0x37FF1550, // ori  $ra, $ra, 0x1550
++    0x3C1DA400, // lui  $sp, 0xA400
++    0x01600008, // jr   $t3
++    0x37BD1FF0  // ori  $sp, $sp, 0x1FF0
++};
++
++// The same steps as Marathon's everdrive_menu, which works on the console: everything stopped, the
++// cart's boot ROM switched in, and its boot code started as at power on
++void scAutoDemoPerfGotoMenu(void)
++{
++    void (*boot)(u32, u32) = (void (*)(u32, u32)) K0_TO_K1(dSCPerfBootCode);
++    u32 seed = 0x3F;
++    u32 start;
++    u32 i;
++
++    __osDisableInt();
++
++    // The frame being drawn gets 100 ms to finish
++    start = osGetCount();
++    while (!(IO_READ(SP_STATUS_REG) & SP_STATUS_HALT) || (IO_READ(DPC_STATUS_REG) & (DPC_STATUS_DMA_BUSY | DPC_STATUS_CMD_BUSY | DPC_STATUS_PIPE_BUSY)))
++    {
++        if ((osGetCount() - start) > 4687500)
++        {
++            break;
++        }
++    }
++    IO_WRITE(AI_CONTROL_REG, 0);
++    IO_WRITE(VI_CONTROL_REG, 0);
++    IO_WRITE(SP_STATUS_REG, SP_SET_HALT);
++    while (IO_READ(SP_DMA_BUSY_REG) & 1) continue;
++    while (IO_READ(SI_STATUS_REG) & (SI_STATUS_DMA_BUSY | SI_STATUS_RD_BUSY)) continue;
++    while (IO_READ(PI_STATUS_REG) & (PI_STATUS_DMA_BUSY | PI_STATUS_IO_BUSY)) continue;
++    IO_WRITE(MI_INTR_MASK_REG, 0x555);
++    IO_WRITE(SP_STATUS_REG, SP_CLR_INTR);
++    IO_WRITE(VI_CURRENT_REG, 0);
++    IO_WRITE(AI_STATUS_REG, 0);
++    IO_WRITE(SI_STATUS_REG, 0);
++    IO_WRITE(PI_STATUS_REG, PI_STATUS_CLR_INTR);
++
++#ifdef PERF_TEST_REBOOT
++    seed = 0x78; // Boots this ROM again instead, to try the rest of it in Ares
++#else
++    IO_WRITE(SCPERF_ED_KEY, 0xAA55);
++    while (IO_READ(PI_STATUS_REG) & PI_STATUS_IO_BUSY) continue;
++    IO_WRITE(SCPERF_ED_SYS_CFG, 1);
++    while (IO_READ(PI_STATUS_REG) & PI_STATUS_IO_BUSY) continue;
++#endif
++    IO_WRITE(PI_BSD_DOM1_LAT_REG, 0x40);
++    IO_WRITE(PI_BSD_DOM1_PWD_REG, 0x12);
++    IO_WRITE(PI_BSD_DOM1_PGS_REG, 0x07);
++    IO_WRITE(PI_BSD_DOM1_RLS_REG, 0x03);
++
++    osWritebackDCacheAll();
++    osInvalICache((void*)K0BASE, 0x4000);
++
++    for (i = 0; i < 0x1000; i += 4)
++    {
++        while (IO_READ(PI_STATUS_REG) & PI_STATUS_IO_BUSY) continue;
++        IO_WRITE(SP_DMEM_START + i, IO_READ(PI_DOM1_ADDR2 + i));
++    }
++    // The TV type and memory size at 0x300 and 0x318 are still those of the real start
++    IO_WRITE(0x304, 0);
++    IO_WRITE(0x308, 0xB0000000);
++    IO_WRITE(0x30C, 0);
++    IO_WRITE(0x314, 0);
++
++    boot(IO_READ(0x300), seed);
++}
++
++// Half a second between looks. The PC asks in pieces of 16 bytes (Marathon's everdrive_menu.ps1)
++void scAutoDemoPerfListenUSB(void)
++{
++    static char request[] = "M2N64 GOTO MENU!";
++    s32 n, i;
++    u32 got[4];
++
++    if ((sSCPerfIsUSB == FALSE) || (--sSCPerfUSBWait > 0))
++    {
++        return;
++    }
++    sSCPerfUSBWait = 30;
++
++    for (n = 0; (n < 32) && ((scAutoDemoPerfReadCart(SCPERF_ED_USB_CFG) & 0x1400) == 0x1000); n++)
++    {
++        scAutoDemoPerfWriteCart(SCPERF_ED_USB_CFG, 0xC600 | (SCPERF_USB_SIZE - 16));
++
++        if (scAutoDemoPerfWaitUSB() == FALSE)
++        {
++            return;
++        }
++        for (i = 0; i < 4; i++)
++        {
++            got[i] = scAutoDemoPerfReadCart(SCPERF_ED_USB_DAT + SCPERF_USB_SIZE - 16 + (i * 4));
++        }
++        for (i = 0; (i < 16) && (((char*)got)[i] == request[i]); i++) continue;
++
++        if (i == 16)
++        {
++            scAutoDemoPerfGotoMenu();
++        }
++    }
++}
++
++#endif
+diff --git a/src/sys/audio.c b/src/sys/audio.c
+index 5bb7d5997..a36b243ed 100644
+--- a/src/sys/audio.c
++++ b/src/sys/audio.c
+@@ -1083,7 +1083,9 @@ void syAudioThreadMain(void *arg)
+         {
+             osRecvMesg(&sSYAudioDmaMesgQueue, NULL, OS_MESG_NOBLOCK);
+         }
++#ifndef PERF_OPT // (all of it was only just written back, the command list too)
+         osWritebackDCacheAll();
++#endif
+         osSendMesg(&gSYSchedulerTaskMesgQueue, (OSMesg)sSYAudioCurrentTask, OS_MESG_NOBLOCK);
+         
+         dSYAudioCurrentTic++;
 diff --git a/src/sys/controller.c b/src/sys/controller.c
-index 893d2c9e8..519478dc6 100644
+index 893d2c9e8..07cea3c7b 100644
 --- a/src/sys/controller.c
 +++ b/src/sys/controller.c
 @@ -109,6 +109,10 @@ void syControllerUpdateDeviceStatuses(void)
@@ -3940,21 +5597,23 @@ index 893d2c9e8..519478dc6 100644
  // 0x80003DD4
  void syControllerReadDeviceData(void)
  {
-@@ -117,6 +121,9 @@ void syControllerReadDeviceData(void)
+@@ -116,7 +120,11 @@ void syControllerReadDeviceData(void)
+ 
      osContStartReadData(&sSYControllerInitMesgQueue);
      osRecvMesg(&sSYControllerInitMesgQueue, NULL, OS_MESG_BLOCK);
-     osContGetReadData(sSYControllerData);
 +#ifdef PERF_SCRIPT
-+    sc19XXTestInput(sSYControllerData);
++    sc19XXTestInput(sSYControllerData); // (it calls osContGetReadData: the main program has no room for two calls)
++#else
+     osContGetReadData(sSYControllerData);
 +#endif
  
      for (i = 0; i != MAXCONTROLLERS; i++)
      {
-@@ -278,6 +285,24 @@ void syControllerFuncRead(void)
+@@ -278,6 +286,24 @@ void syControllerFuncRead(void)
      syControllerDispatchEvent(&evt);
  }
  
-+#ifdef PERF_OPT
++#if defined(PERF_OPT) || defined(PERF_REMIX)
 +// No new reading since the last update: the same buttons held, none newly pressed. FALSE if there is one.
 +sb32 syControllerRepeatData(void)
 +{
@@ -4010,7 +5669,7 @@ index 97648f67a..7c415588a 100644
      do
      {
 diff --git a/src/sys/objdisplay.c b/src/sys/objdisplay.c
-index ae4ab2b8e..214b9b13c 100644
+index ae4ab2b8e..98ef7ba89 100644
 --- a/src/sys/objdisplay.c
 +++ b/src/sys/objdisplay.c
 @@ -334,6 +334,9 @@ s32 gcPrepDObjMatrix(Gfx **dl, DObj *dobj)
@@ -4018,7 +5677,7 @@ index ae4ab2b8e..214b9b13c 100644
      s32 kind;
  
 +    // The commands for one joint: matrix, material, model, pop
-+    syCacheNew(current_dl, 0x30);
++    syCacheNewDL(current_dl, 0x30);
 +
      sp2CC = 0;
  
@@ -4077,15 +5736,123 @@ index ae4ab2b8e..214b9b13c 100644
                              mtx_hub.gbi = gSYTaskmanGraphicsHeap.ptr;
                              gSYTaskmanGraphicsHeap.ptr = (Mtx *)gSYTaskmanGraphicsHeap.ptr + 1;
                          }
+@@ -1121,6 +1131,34 @@ s32 gcPrepDObjMatrix(Gfx **dl, DObj *dobj)
+     return sp2CC;
+ }
+ 
++#if (defined(PERF_OPT) || defined(PERF_REMIX)) && defined(__GNUC__)
++/*
++ * A division takes the CPU 29 cycles, and there were four to eight for every material: nearly all by a scale of exactly
++ * 1, or of the same few texture sizes. The results are the same to the last bit.
++ */
++#define GC_SCALED(sca, num) \
++((sca) == 1.0F ? (f32)(num) : (ABSF(sca) > (1.0F / 65535.0F)) ? (num) / (sca) : 0.0F)
++#define GC_SCALED4(sca, num) (GC_SCALED(sca, num) * 4.0F)
++
++static u32 sGCTextureUnitSize = 1;
++static f32 sGCTextureUnit = 2097152.0F;
++
++static inline f32 gcTextureUnit(u32 size)
++{
++    if (size != sGCTextureUnitSize)
++    {
++        sGCTextureUnitSize = size;
++        sGCTextureUnit = 2097152.0F / size;
++    }
++    return sGCTextureUnit;
++}
++#define GC_TEXTURE_UNIT(size) gcTextureUnit(size)
++#else
++#define GC_SCALED(sca, num) ((ABSF(sca) > (1.0F / 65535.0F)) ? (num) / (sca) : 0.0F)
++#define GC_SCALED4(sca, num) ((ABSF(sca) > (1.0F / 65535.0F)) ? ((num) / (sca)) * 4.0F : 0.0F)
++#define GC_TEXTURE_UNIT(size) (2097152.0F / (size))
++#endif
++
+ // 0x80012D90
+ void gcDrawMObjForDObj(DObj *dobj, Gfx **dl_head)
+ {
+@@ -1354,8 +1392,8 @@ void gcDrawMObjForDObj(DObj *dobj, Gfx **dl_head)
+         {
+             if (mobj->sub.unk10 == 2)
+             {
+-                uls = (ABSF(scau) > (1.0F / 65535.0F)) ? ((mobj->sub.unk0C * trau) / scau) * 4.0F : 0.0F;
+-                ult = (ABSF(scav) > (1.0F / 65535.0F)) ? ((mobj->sub.unk0E * trav) / scav) * 4.0F : 0.0F;
++                uls = GC_SCALED4(scau, (mobj->sub.unk0C * trau));
++                ult = GC_SCALED4(scav, (mobj->sub.unk0E * trav));
+ 
+                 if (uls < 0)
+                 {
+@@ -1368,8 +1406,8 @@ void gcDrawMObjForDObj(DObj *dobj, Gfx **dl_head)
+             }
+             else
+             {
+-                uls = (ABSF(scau) > (1.0F / 65535.0F)) ? (((mobj->sub.unk0C * trau) + mobj->sub.unk0A) / scau) * 4.0F : 0.0F;
+-                ult = (ABSF(scav) > (1.0F / 65535.0F)) ? (((((1.0F - scav) - trav) * mobj->sub.unk0E) + mobj->sub.unk0A) / scav) * 4.0F : 0.0F;
++                uls = GC_SCALED4(scau, ((mobj->sub.unk0C * trau) + mobj->sub.unk0A));
++                ult = GC_SCALED4(scav, ((((1.0F - scav) - trav) * mobj->sub.unk0E) + mobj->sub.unk0A));
+             }
+             gDPSetTileSize
+             (
+@@ -1383,8 +1421,8 @@ void gcDrawMObjForDObj(DObj *dobj, Gfx **dl_head)
+         }
+         if (flags & 0x40)
+         {
+-            uls = (ABSF(scau) > (1.0F / 65535.0F)) ? (((mobj->sub.unk38 * scrollu) + mobj->sub.unk0A) / scau) * 4.0F : 0.0F;
+-            ult = (ABSF(scav) > (1.0F / 65535.0F)) ? (((((1.0F - scav) - scrollv) * mobj->sub.unk3A) + mobj->sub.unk0A) / scav) * 4.0F : 0.0F;
++            uls = GC_SCALED4(scau, ((mobj->sub.unk38 * scrollu) + mobj->sub.unk0A));
++            ult = GC_SCALED4(scav, ((((1.0F - scav) - scrollv) * mobj->sub.unk3A) + mobj->sub.unk0A));
+ 
+             gDPSetTileSize
+             (
+@@ -1400,13 +1438,13 @@ void gcDrawMObjForDObj(DObj *dobj, Gfx **dl_head)
+         {
+             if (mobj->sub.unk10 == 2)
+             {
+-                s = (ABSF(scau) > (1.0F / 65535.0F)) ? (mobj->sub.unk0C * 64) / scau : 0.0F;
+-                t = (ABSF(scav) > (1.0F / 65535.0F)) ? (mobj->sub.unk0E * 64) / scav : 0.0F;
++                s = GC_SCALED(scau, (mobj->sub.unk0C * 64));
++                t = GC_SCALED(scav, (mobj->sub.unk0E * 64));
+             }
+             else
+             {
+-                s = (ABSF(scau) > (1.0F / 65535.0F)) ? (2097152.0F / mobj->sub.unk08) / scau : 0.0F;
+-                t = (ABSF(scav) > (1.0F / 65535.0F)) ? (2097152.0F / mobj->sub.unk08) / scav : 0.0F;
++                s = GC_SCALED(scau, (GC_TEXTURE_UNIT(mobj->sub.unk08)));
++                t = GC_SCALED(scav, (GC_TEXTURE_UNIT(mobj->sub.unk08)));
+             }
+             if (s > 0xFFFF)
+             {
+@@ -3081,7 +3119,11 @@ void gcRunFuncCamera(CObj *cobj, s32 dl_id)
+ {
+     if (cobj->func_camera != NULL)
+     { 
++#ifdef PERF_REMIX
++        syRemixCall(cobj, (void*)dl_id, 0, cobj->func_camera);
++#else
+         cobj->func_camera(cobj, dl_id);
++#endif
+     }
+ }
+ 
+@@ -3104,6 +3146,9 @@ void gcCaptureTaggedGObjs(GObj *camera_gobj, s32 link_id, sb32 is_tag_mask_or_id
+                 gGCCurrentDisplay = current_gobj;
+ 
+                 current_gobj->proc_display(current_gobj);
++#ifdef PERF_REMIX
++                syRemixCalled();
++#endif
+                 dGCCurrentStatus = nGCStatusCapturing;
+ 
+                 current_gobj->frame_draw_last = dSYTaskmanFrameCount;
 diff --git a/src/sys/objdisplay.h b/src/sys/objdisplay.h
-index 28d459829..3b1eb6128 100644
+index 28d459829..fa3c9b58a 100644
 --- a/src/sys/objdisplay.h
 +++ b/src/sys/objdisplay.h
-@@ -8,6 +8,26 @@ extern Gfx *gSYTaskmanDLHeads[4];
+@@ -8,6 +8,41 @@ extern Gfx *gSYTaskmanDLHeads[4];
  #define syMatrixAdvance(mtx, mtx_heap, type) \
  (mtx = mtx_heap.ptr, mtx_heap.ptr = (void*) ((type*) mtx_heap.ptr + 1))
  
-+#if defined(PERF_OPT) && defined(__GNUC__)
++#if (defined(PERF_OPT) || defined(PERF_REMIX)) && defined(__GNUC__)
 +/*
 + * New drawing data goes to memory whose old contents nobody needs, yet the CPU reads each line of 16 bytes into
 + * its cache before the first write. This takes the whole lines from p to p + size without reading them: what
@@ -4101,31 +5868,64 @@ index 28d459829..3b1eb6128 100644
 +        __asm__ volatile (".set push; .set mips3; cache 0xD, 0(%0); .set pop" : : "r" (line) : "memory"); // Create Dirty Exclusive
 +    }
 +}
++#ifdef PERF_REMIX
++// Many of Remix's functions don't put back the registers that every function has to ($16 to $23, $f20 and up). With the original's code
++// that does no harm, as what they leave there happens to be what it had; with a function compiled anew it can crash (four Crashes on
++// Dream Land, 2026-12-27). So calls through a pointer go by these (remix/fast_keep.c), which put them back; the second one $f20 on as well.
++// (One routine for all: saving them in every function that calls made those bigger, and what came behind them clashed in the cache: 1 fps less)
++// In a loop over many objects: this after a plain call instead, which keeps what's needed on the stack and saves the registers once for all
++#define syRemixCalled() __asm__ volatile ("" : : : "$16", "$17", "$18", "$19", "$20", "$21", "$22", "$23", "$30")
++extern sb32 syRemixCall(void *arg0, void *arg1, u32 arg2, void *proc);
++extern sb32 syRemixCallF(void *arg0, void *arg1, u32 arg2, void *proc);
++// Matrixes only: Smash Remix's drawing buffers have no room for going ahead of what's written
++#define syCacheNewDL(p, size)
++#else
++#define syCacheNewDL(p, size) syCacheNew(p, size)
++#endif
 +#else
 +#define syCacheNew(p, size)
++#define syCacheNewDL(p, size)
 +#endif
 +
  #define syMatrixAdvanceW(mtx, mtx_heap) \
  syMatrixAdvance(mtx, mtx_heap, Mtx)
  
 diff --git a/src/sys/objman.c b/src/sys/objman.c
-index c749197be..28bcbcd33 100644
+index c749197be..c7164f665 100644
 --- a/src/sys/objman.c
 +++ b/src/sys/objman.c
-@@ -40,6 +40,12 @@ u32 sGCMatrixesActiveNum;
+@@ -40,6 +40,21 @@ u32 sGCMatrixesActiveNum;
  
  void (*sGCDrawFuncEject)(DObjVec*);
  
-+#ifdef PERF_OPT
++#if defined(PERF_OPT) || (defined(PERF_REMIX) && defined(__GNUC__))
 +#define SYOBJ_ALIGN(old) 0x10 // a line of the data cache
 +#else
 +#define SYOBJ_ALIGN(old) (old)
++#endif
++#if (defined(PERF_REMIX) || defined(PERF_OPT)) && defined(__GNUC__)
++// Smash Remix's code knows the original's structures, so these can't be laid out anew, but in a pool each can start on a line
++// of the data cache. A pool gets fewer of them this way: when it is empty, each new one gets memory of its own
++#define SYOBJ_POOL_ALIGN(old) 0x10
++#define SYOBJ_NEXT(p) ((void*)((uintptr_t)(p) + ((sizeof(*(p)) + 15) & ~15)))
++#else
++#define SYOBJ_POOL_ALIGN(old) (old)
++#define SYOBJ_NEXT(p) ((p) + 1)
 +#endif
 +
  AObj *sGCAnimHead;
  u32 sGCAnimsActiveNum;
  
-@@ -405,7 +411,7 @@ GObj* gcGetGObjSetNextAlloc(void)
+@@ -225,7 +240,7 @@ GObjProcess* gcGetGObjProcess(void)
+ 
+ 	if (sGCProcessHead == NULL)
+ 	{
+-		sGCProcessHead = syTaskmanMalloc(sizeof(GObjProcess), 4);
++		sGCProcessHead = syTaskmanMalloc(sizeof(GObjProcess), SYOBJ_POOL_ALIGN(4));
+ 		sGCProcessHead->link_next = NULL;
+ 	}
+ 
+@@ -405,7 +420,7 @@ GObj* gcGetGObjSetNextAlloc(void)
  
  		if (gobj == NULL)
  		{
@@ -4134,7 +5934,16 @@ index c749197be..28bcbcd33 100644
  			sGCCommonHead->link_next = NULL;
  			gobj = sGCCommonHead;
  		}
-@@ -605,7 +611,7 @@ AObj* gcGetAObjSetNextAlloc(void)
+@@ -575,7 +590,7 @@ XObj* gcGetXObjSetNextAlloc(void)
+ 
+ 	if (sGCMatrixHead == NULL)
+ 	{
+-		sGCMatrixHead = syTaskmanMalloc(sizeof(XObj), 0x8);
++		sGCMatrixHead = syTaskmanMalloc(sizeof(XObj), SYOBJ_POOL_ALIGN(0x8));
+ 		sGCMatrixHead->next = NULL;
+ 	}
+ 	if (sGCMatrixHead == NULL)
+@@ -605,7 +620,7 @@ AObj* gcGetAObjSetNextAlloc(void)
  
  	if (sGCAnimHead == NULL)
  	{
@@ -4143,7 +5952,16 @@ index c749197be..28bcbcd33 100644
  
  		sGCAnimHead->next = NULL;
  	}
-@@ -689,7 +695,7 @@ DObj* gcGetDObjSetNextAlloc(void)
+@@ -657,7 +672,7 @@ MObj* gcGetMObjSetNextAlloc(void)
+ 
+ 	if (sGCMaterialHead == NULL)
+ 	{
+-		sGCMaterialHead = syTaskmanMalloc(sizeof(MObj), 0x4);
++		sGCMaterialHead = syTaskmanMalloc(sizeof(MObj), SYOBJ_POOL_ALIGN(0x4));
+ 		sGCMaterialHead->next = NULL;
+ 	}
+ 
+@@ -689,7 +704,7 @@ DObj* gcGetDObjSetNextAlloc(void)
  
  	if (sGCDrawHead == NULL)
  	{
@@ -4152,11 +5970,105 @@ index c749197be..28bcbcd33 100644
  
  		sGCDrawHead->alloc_free = NULL;
  	}
-@@ -2216,7 +2222,11 @@ void gcRunAll(void)
+@@ -2106,7 +2121,11 @@ void gcDrawAll(void)
+ 			dGCCurrentStatus = nGCStatusCapturing;
+ 			gGCCurrentCamera = gobj;
+ 
++#ifdef PERF_REMIX
++			syRemixCall(gobj, gobj, 0, gobj->proc_display);
++#else
+ 			gobj->proc_display(gobj);
++#endif
+ 
+ 			dGCCurrentStatus = nGCStatusSystem;
+ 		}
+@@ -2199,6 +2218,67 @@ GObjProcess* gcRunGObjProcess(GObjProcess *gobjproc)
+ 	return next_gobjproc;
+ }
+ 
++#ifdef PERF_REMIX
++// Smash Remix asks a function of its own before every process whether to skip it, and goes through this one for its freezes. Both only do
++// something while a flag is up: then its own way is taken, else the process is run from here
++extern void gcRunAll__remix(void);
++#define gcRemixFreeze (*(volatile u32*)0x80462948)
++#define gcRemixSkip (*(volatile u32*)0x80452804)
++
++static inline __attribute__((always_inline)) GObjProcess* gcRunGObjProcessHere(GObjProcess *gobjproc)
++{
++	GObjProcess *next_gobjproc;
++
++	dGCCurrentStatus = nGCStatusProcessing;
++	gGCCurrentCommon = gobjproc->parent_gobj;
++	gGCCurrentProcess = gobjproc;
++
++	switch (gobjproc->kind)
++	{
++	case nGCProcessKindThread:
++		osStartThread(&gobjproc->exec.gobjthread->thread);
++		osRecvMesg(&gGCMesgQueue, NULL, OS_MESG_BLOCK);
++		break;
++
++	case nGCProcessKindFunc:
++		gobjproc->exec.func(gobjproc->parent_gobj);
++		break;
++	}
++	next_gobjproc = gobjproc->priority_next;
++
++	gGCCurrentCommon = NULL;
++	gGCCurrentProcess = NULL;
++	dGCCurrentStatus = nGCStatusSystem;
++
++	if (sGCRunStatus == nGCRunStatusDefault)
++	{
++		return next_gobjproc;
++	}
++	switch (sGCRunStatus)
++	{
++	case nGCRunStatusEject:
++		sGCRunStatus = nGCRunStatusDefault;
++
++		while ((next_gobjproc != NULL) && (next_gobjproc->parent_gobj == gobjproc->parent_gobj))
++		{
++			next_gobjproc = next_gobjproc->priority_next;
++		}
++		gcEjectGObj(gobjproc->parent_gobj);
++		break;
++
++	case nGCRunStatusEnd:
++		sGCRunStatus = nGCRunStatusDefault;
++		gcEndGObjProcess(gobjproc);
++		break;
++
++	default:
++		sGCRunStatus = nGCRunStatusDefault;
++		break;
++	}
++	return next_gobjproc;
++}
++#endif
++
+ // 0x8000A5E4
+ void gcRunAll(void)
+ {
+@@ -2206,6 +2286,13 @@ void gcRunAll(void)
+ 	GObj *gobj;
+ 	GObjProcess *gobjproc;
+ 
++#ifdef PERF_REMIX
++	if (gcRemixFreeze != 0)
++	{
++		gcRunAll__remix();
++		return;
++	}
++#endif
+ 	sGCRunStatus = nGCRunStatusDefault;
+ 	gGCCurrentCommon = NULL;
+ 	gGCCurrentProcess = NULL;
+@@ -2216,7 +2303,11 @@ void gcRunAll(void)
  
  		while (gobj != NULL)
  		{
-+#ifdef PERF_OPT
++#if defined(PERF_OPT) || defined(PERF_REMIX)
 +			if ((gobj->func_run != NULL) && !(gobj->flags & GOBJ_FLAG_NORUN)) // most have none
 +#else
  			if (!(gobj->flags & GOBJ_FLAG_NORUN) && (gobj->func_run != NULL))
@@ -4164,6 +6076,87 @@ index c749197be..28bcbcd33 100644
  			{
  				gobj = gcRunGObj(gobj);
  			}
+@@ -2231,18 +2322,44 @@ void gcRunAll(void)
+ 		{
+ 			if (gobjproc->is_paused == FALSE)
+ 			{
++#ifdef PERF_REMIX
++				gobjproc = (gcRemixSkip != 0) ? gcRunGObjProcess(gobjproc) : gcRunGObjProcessHere(gobjproc);
++#else
+ 				gobjproc = gcRunGObjProcess(gobjproc);
++#endif
+ 			}
+ 			else gobjproc = gobjproc->priority_next;
+ 		}
+ 	}
+ }
+ 
++#if (defined(PERF_REMIX) || defined(PERF_OPT)) && defined(__GNUC__)
++static void gcFitPool(void *pool, s32 *num, u32 size)
++{
++	uintptr_t start = (*(uintptr_t*)pool + 15) & ~15, end = *(uintptr_t*)pool + (*num * size);
++
++	*num = (end > start) ? (end - start) / ((size + 15) & ~15) : 0;
++	*(uintptr_t*)pool = start;
++}
++#endif
++
+ // 0x8000A6E0
+ void gcSetupObjman(GCSetup *setup)
+ {
+ 	s32 i;
+ 
++#if (defined(PERF_REMIX) || defined(PERF_OPT)) && defined(__GNUC__)
++	gcFitPool(&setup->gobjprocs, &setup->gobjprocs_num, sizeof(GObjProcess));
++	gcFitPool(&setup->gobjs, &setup->gobjs_num, setup->gobj_size);
++	gcFitPool(&setup->xobjs, &setup->xobjs_num, sizeof(XObj));
++	gcFitPool(&setup->aobjs, &setup->aobjs_num, sizeof(AObj));
++	gcFitPool(&setup->mobjs, &setup->mobjs_num, sizeof(MObj));
++	gcFitPool(&setup->dobjs, &setup->dobjs_num, setup->dobj_size);
++
++	setup->gobj_size = (setup->gobj_size + 15) & ~15;
++	setup->dobj_size = (setup->dobj_size + 15) & ~15;
++#endif
++
+ 	sGCThreadStackSize = setup->gobjthreadstack_size;
+ 	sUnkUnusedSetup = setup->unk_gcsetup_0x14;
+ 
+@@ -2289,7 +2406,7 @@ void gcSetupObjman(GCSetup *setup)
+ 
+ 		for (i = 0; i < setup->gobjprocs_num - 1; i++)
+ 		{
+-			GObjProcess *next_gobjproc = current_gobjproc + 1;
++			GObjProcess *next_gobjproc = SYOBJ_NEXT(current_gobjproc);
+ 
+ 			current_gobjproc->link_next = next_gobjproc;
+ 			current_gobjproc = next_gobjproc;
+@@ -2327,7 +2444,7 @@ void gcSetupObjman(GCSetup *setup)
+ 
+ 		for (i = 0; i < setup->xobjs_num - 1; i++)
+ 		{
+-			XObj *next_xobj = current_xobj + 1;
++			XObj *next_xobj = SYOBJ_NEXT(current_xobj);
+ 			current_xobj->next = next_xobj;
+ 			current_xobj = next_xobj;
+ 		}
+@@ -2342,7 +2459,7 @@ void gcSetupObjman(GCSetup *setup)
+ 
+ 		for (i = 0; i < setup->aobjs_num - 1; i++)
+ 		{
+-			AObj *next_aobj = current_aobj + 1;
++			AObj *next_aobj = SYOBJ_NEXT(current_aobj);
+ 			current_aobj->next = next_aobj;
+ 			current_aobj = next_aobj;
+ 		}
+@@ -2357,7 +2474,7 @@ void gcSetupObjman(GCSetup *setup)
+ 
+ 		for (i = 0; i < setup->mobjs_num - 1; i++)
+ 		{
+-			MObj *mobj_next = current_mobj + 1;
++			MObj *mobj_next = SYOBJ_NEXT(current_mobj);
+ 			current_mobj->next = mobj_next;
+ 			current_mobj = mobj_next;
+ 		}
 diff --git a/src/sys/objtypes.h b/src/sys/objtypes.h
 index e695450ba..d1d0a8013 100644
 --- a/src/sys/objtypes.h
@@ -4380,15 +6373,83 @@ index e695450ba..d1d0a8013 100644
  
  struct SObj                     // Sprite object
  {
-diff --git a/src/sys/taskman.c b/src/sys/taskman.c
-index 242fe4943..93fce1ae8 100644
---- a/src/sys/taskman.c
-+++ b/src/sys/taskman.c
-@@ -942,6 +942,11 @@ void func_80005D10()
- 	}
+diff --git a/src/sys/scheduler.c b/src/sys/scheduler.c
+index 6f1a26c97..3e8f8108e 100644
+--- a/src/sys/scheduler.c
++++ b/src/sys/scheduler.c
+@@ -378,6 +378,13 @@ void sySchedulerApplyViMode(void)
+     sSYSchedulerIsViModePending = FALSE;
  }
  
 +#ifdef PERF_OPT
++// Fights never draw the outer 10 lines, which stay black. The video chip outputs black by itself outside its area, so
++// there it needn't read (and filter) most of them. Two are left for its filter, which looks at the lines next to each
++#define SYSCHEDULER_BORDER_LINES 8
++sb32 gSYSchedulerIsBorderSkipped;
++#endif
++
+ // 0x80000F30
+ void sySchedulerUpdateViMode(u32 width, u32 height, u32 flags, s16 off_left, s16 off_right, s16 off_top, s16 off_bottom)
+ {
+@@ -636,6 +643,19 @@ void sySchedulerUpdateViMode(u32 width, u32 height, u32 flags, s16 off_left, s16
+     sSYSchedulerCurrentViMode.fldRegs[1].origin = (!(phi_v1) ? 1 : 2) * (((is_res_in_bounds != FALSE) ? 1 : 2) * width * 2);
+     sSYSchedulerCurrentViMode.fldRegs[0].yScale = vertical;
+     sSYSchedulerCurrentViMode.fldRegs[1].yScale = vertical;
++#ifdef PERF_OPT
++    if ((gSYSchedulerIsBorderSkipped != FALSE) && (is_res_in_bounds != FALSE) && (width == GS_SCREEN_WIDTH_DEFAULT) && !(sSYSchedulerImageSetup.colordepth32))
++    {
++        s32 i;
++
++        for (i = 0; i < 2; i++)
++        {
++            // (in half lines, start and end)
++            sSYSchedulerCurrentViMode.fldRegs[i].vStart += ((SYSCHEDULER_BORDER_LINES * 2) << 16) - (SYSCHEDULER_BORDER_LINES * 2);
++            sSYSchedulerCurrentViMode.fldRegs[i].origin += SYSCHEDULER_BORDER_LINES * GS_SCREEN_WIDTH_DEFAULT * 2;
++        }
++    }
++#endif
+ 
+     if (sSYSchedulerImageSetup.unk_b04)
+     {
+@@ -677,8 +697,17 @@ void sySchedulerSwapBuffer(void)
+     }
+ }
+ 
++#ifdef PERF_HASH
++void *gSYSchedulerFinishedBuffer; // The last picture finished, and how many there were
++u32 gSYSchedulerFinishedCount;
++#endif
++
+ void sySchedulerReadyBuffer(void *framebuffer)
+ {
++#ifdef PERF_HASH
++    gSYSchedulerFinishedBuffer = framebuffer;
++    gSYSchedulerFinishedCount++;
++#endif
+     sSYSchedulerReadyBuffers[sSYSchedulerReadyBufferID] = framebuffer;
+ 
+     if (sSYSchedulerReadyBufferID == (ARRAY_COUNT(sSYSchedulerReadyBuffers) - 1))
+diff --git a/src/sys/taskman.c b/src/sys/taskman.c
+index 242fe4943..34d108988 100644
+--- a/src/sys/taskman.c
++++ b/src/sys/taskman.c
+@@ -1,5 +1,11 @@
+ #include "common.h"
+ #include <sys/taskman.h>
++#ifdef PERF_REMIX
++#include <sys/objdisplay.h>
++#define syTaskmanCall(task) syRemixCallF(tfunc, tfunc, 0, tfunc->task) // Everything the game does comes back to here
++#else
++#define syTaskmanCall(task) tfunc->task(tfunc)
++#endif
+ 
+ #include <sys/debug.h>
+ #include <sys/main.h>
+@@ -942,6 +948,11 @@ void func_80005D10()
+ 	}
+ }
+ 
++#if defined(PERF_OPT) || defined(PERF_REMIX)
 +// The tick this update is for had come before the game was ready for it
 +sb32 sSYTaskmanIsTicOwed;
 +#endif
@@ -4396,18 +6457,36 @@ index 242fe4943..93fce1ae8 100644
  // 0x80005DA0
  void syTaskmanRunTask(SYTaskFunction *tfunc)
  {
-@@ -1017,14 +1022,26 @@ void syTaskmanRunTask(SYTaskFunction *tfunc)
+@@ -986,7 +997,7 @@ void syTaskmanRunTask(SYTaskFunction *tfunc)
+ 			}
+ 			sSYTaskmanTimeStart = osGetCount();
+ 
+-			tfunc->task_update(tfunc);
++			syTaskmanCall(task_update);
+ 
+ 			dSYTaskmanUpdateCount++;
+ 			sSYTaskmanUpdateTimeDelta = (osGetCount() - sSYTaskmanTimeStart) / 2971; // what is this constant?
+@@ -1000,7 +1011,7 @@ void syTaskmanRunTask(SYTaskFunction *tfunc)
+ 				syTaskmanSwitchContext(0);
+ 				sSYTaskmanTimeStart = osGetCount();
+ 
+-				tfunc->task_draw(tfunc);
++				syTaskmanCall(task_draw);
+ 
+ 				dSYTaskmanFrameCount++;
+ 				sSYTaskmanFrameTimeDelta = (osGetCount() - sSYTaskmanTimeStart) / 2971;
+@@ -1017,17 +1028,29 @@ void syTaskmanRunTask(SYTaskFunction *tfunc)
  		func_80005D10();
  		syMainVerifyStackProbes();
  
-+#ifdef PERF_OPT
++#if defined(PERF_OPT) || defined(PERF_REMIX)
 +		sSYTaskmanIsTicOwed = (sSYTaskmanGameTicMesgQueue.validCount != 0) ? TRUE : FALSE;
 +#endif
  		for (i = 0; i < sSYTaskmanUpdateInterval; i++)
  		{
  			osRecvMesg(&sSYTaskmanGameTicMesgQueue, NULL, OS_MESG_BLOCK);
  		}
-+#ifdef PERF_OPT
++#if defined(PERF_OPT) || defined(PERF_REMIX)
 +		// Throwing the missed ticks away is what makes the game run slow after a burst of slow frames: owe
 +		// up to two instead, and the next quick frames make them up
 +		while (sSYTaskmanGameTicMesgQueue.validCount > ((sSYTaskmanUpdateInterval == 1) ? 2 : 0))
@@ -4422,12 +6501,25 @@ index 242fe4943..93fce1ae8 100644
 +#endif
  		sSYTaskmanTimeStart = osGetCount();
  
- 		tfunc->task_update(tfunc);
-@@ -1092,6 +1109,11 @@ void func_800062EC(SYTaskFunction *tfunc)
+-		tfunc->task_update(tfunc);
++		syTaskmanCall(task_update);
+ 
+ 		dSYTaskmanUpdateCount++;
+ 		sSYTaskmanUpdateTimeDelta = (osGetCount() - sSYTaskmanTimeStart) / 2971;
+@@ -1040,7 +1063,7 @@ void syTaskmanRunTask(SYTaskFunction *tfunc)
+ 		{
+ 			sSYTaskmanTimeStart = osGetCount();
+ 
+-			tfunc->task_draw(tfunc);
++			syTaskmanCall(task_draw);
+ 
+ 			dSYTaskmanFrameCount++;
+ 			sSYTaskmanFrameTimeDelta = (osGetCount() - sSYTaskmanTimeStart) / 2971;
+@@ -1092,6 +1115,11 @@ void func_800062EC(SYTaskFunction *tfunc)
  // 0x80006350
  void syTaskmanCommonTaskUpdate(SYTaskFunction *tfunc)
  {
-+#ifdef PERF_OPT
++#if defined(PERF_OPT) || defined(PERF_REMIX)
 +	// An update that is making up for a missed tick doesn't wait for the controllers' next reading: waiting would
 +	// keep the game that tick behind for good
 +	if ((sSYTaskmanFuncController != syControllerFuncRead) || (sSYTaskmanIsTicOwed == FALSE) || (syControllerRepeatData() == FALSE))
@@ -4435,7 +6527,7 @@ index 242fe4943..93fce1ae8 100644
  	sSYTaskmanFuncController();
  	tfunc->scene_update();
  
-@@ -1156,6 +1178,15 @@ void unref_8000641C(GObj *gobj)
+@@ -1156,6 +1184,15 @@ void unref_8000641C(GObj *gobj)
  }
  
  // 0x80006548
@@ -4451,7 +6543,7 @@ index 242fe4943..93fce1ae8 100644
  void syTaskmanLoadScene(SYTaskmanSceneSetup *tscene, void (*func_start)(void))
  {
  	s32 i;
-@@ -1175,20 +1206,20 @@ void syTaskmanLoadScene(SYTaskmanSceneSetup *tscene, void (*func_start)(void))
+@@ -1175,20 +1212,20 @@ void syTaskmanLoadScene(SYTaskmanSceneSetup *tscene, void (*func_start)(void))
  	);
  	for (i = 0; i < gSYTaskmanTaskCount; i++)
  	{
@@ -4477,7 +6569,7 @@ index 242fe4943..93fce1ae8 100644
  		sSYTaskmanDefaultGraphicsHeap[i].id    = gSYTaskmanGraphicsHeap.id;
  		sSYTaskmanDefaultGraphicsHeap[i].start = gSYTaskmanGraphicsHeap.start;
  		sSYTaskmanDefaultGraphicsHeap[i].end   = gSYTaskmanGraphicsHeap.end;
-@@ -1243,10 +1274,10 @@ void syTaskmanStartTask(SYTaskmanSetup *tsetup)
+@@ -1243,10 +1280,10 @@ void syTaskmanStartTask(SYTaskmanSetup *tsetup)
  	gcsetup.gobjthreadstacks_num = tsetup->gobjthreadstacks_num;
  	gcsetup.unk_gcsetup_0x14 = tsetup->unk4C;
  
@@ -4490,7 +6582,7 @@ index 242fe4943..93fce1ae8 100644
  	gcsetup.gobjs_num = tsetup->gobjs_num;
  	gcsetup.gobj_size = tsetup->gobj_size;
  
-@@ -1256,13 +1287,13 @@ void syTaskmanStartTask(SYTaskmanSetup *tsetup)
+@@ -1256,13 +1293,13 @@ void syTaskmanStartTask(SYTaskmanSetup *tsetup)
  	gcSetMatrixFuncList(tsetup->matrix_func_list);
  	gcsetup.func_eject = tsetup->func_eject;
  
@@ -4506,6 +6598,28 @@ index 242fe4943..93fce1ae8 100644
  	gcsetup.dobjs_num = tsetup->dobjs_num;
  	gcsetup.dobj_size = tsetup->dobj_size;
  
+diff --git a/src/sys/video.c b/src/sys/video.c
+index c07febda9..6ee8d4ea2 100644
+--- a/src/sys/video.c
++++ b/src/sys/video.c
+@@ -166,8 +166,17 @@ void syVideoSetScreenSettings(s32 width, s32 height, u32 flags)
+ }
+ 
+ // Apply video setup
++#ifdef PERF_OPT
++extern sb32 gSYSchedulerIsBorderSkipped;
++sb32 gSYVideoIsBorderSkipped; // for the next scene only
++#endif
++
+ void syVideoInit(SYVideoSetup *video_setup)
+ {
++#ifdef PERF_OPT
++    gSYSchedulerIsBorderSkipped = gSYVideoIsBorderSkipped;
++    gSYVideoIsBorderSkipped = FALSE;
++#endif
+     syVideoSetFramebuffers(video_setup->framebuffers[0], video_setup->framebuffers[1], video_setup->framebuffers[2]);
+     gSYVideoZBuffer = video_setup->zbuffer;
+     syVideoSetScreenSettings(video_setup->width, video_setup->height, video_setup->flags);
 diff --git a/symbols/linker_constants.txt b/symbols/linker_constants.txt
 index e9f3c329a..90f07a985 100755
 --- a/symbols/linker_constants.txt
